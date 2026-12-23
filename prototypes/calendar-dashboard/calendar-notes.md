@@ -51,8 +51,29 @@ Earlier options stay reachable by hash, including `#q=socket` on Today and `#kin
 - **The clock line crosses text** in Event blocks. The owner hasn't objected, but it can be dimmed on other days.
 - **Teaching week numbers** in the little calendar are worked out from sample dates, and need the Semester data from the Import.
 
+## Measured contrast
+
+Computed styles in headless Chrome on 2026-12-23, at three points per text, at 390 and 1440 px in both themes. It covered Week, Day, Month, the little calendar, and Today in all four clock states: 3,124 texts, of which 86 couldn't be sampled. The lowest text pairs:
+
+| Theme | Lowest | Where |
+|---|---|---|
+| Light | 5.24:1 | A muted date in the little calendar on its grey day |
+| Black | 5.42:1 | White on the brick Overdue flag |
+
+All text passes 4.5:1. Hover, focus and pressed states weren't measured.
+
+Marks that aren't text, calculated from the tokens. The usual target for these is 3:1:
+
+| Pair | Light | Black |
+|---|---|---|
+| Clock line on a coming Event's green plate | 2.33 | 6.94 |
+| Clock line on an exam block | 1.00 | 1.18 |
+| Past mark (`--seg-past`) against the page | 1.91 | 2.60 |
+
+The clock line disappears where it crosses an exam block on another day, and is hard to see on green in Light. The build needs a thin contrasting edge on the line, or has to break it at Events.
+
 ## Checked, and not checked
 
 496 combinations of view, Day option, time of day, theme and date ran at 1400 and 390 px with no errors, no sideways overflow and no missing values. An earlier build also passed at 320 px, but that width wasn't rerun after the final rounds. A scripted run clicked through the little calendar, picked a block in Focus, confirmed no timeline on Today, and confirmed the clock line sits at the right time and crosses all seven days.
 
-Sample items are invented. Swiping, dragging and adding items aren't built. It hasn't been run on a real iPhone, and no contrast was measured.
+Sample items are invented. Swiping, dragging and adding items aren't built. It hasn't been run on a real iPhone.
