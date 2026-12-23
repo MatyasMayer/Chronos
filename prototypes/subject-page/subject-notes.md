@@ -28,7 +28,7 @@ Every variant stays reachable by its hash, and `-live`, `-free` or `-new` picks 
 
 ## What the build has to carry over
 
-- **One new surface.** Cards use `--card`, `#FFFFFF` in Light and `#141C18` in Black, with a 1 px `--line` edge. ADR 0003 doesn't list it. Its contrast hasn't been measured.
+- **One new surface.** Cards use `--card`, `#FFFFFF` in Light and `#141C18` in Black, with a 1 px `--line` edge. ADR 0003 doesn't list it. Its contrast is under Measured contrast.
 - **Exam stays an ink block** inside its card. Yellow still means live now, and brick still has its word and icon.
 - **The phone's tab strip scrolls.** Six tabs don't fit at 390 px, so the strip keeps the selected tab in view.
 
@@ -39,6 +39,29 @@ Every variant stays reachable by its hash, and `-live`, `-free` or `-new` picks 
 - **Projects** arrive in Cut 2, so Cut 1 has no Projects card or tab.
 - **The Semester line** shows the next one-off Event. Which one it shows when there are several is undecided.
 
+## Measured contrast
+
+Computed styles in headless Chrome on 2026-12-23, at three points per text, at 390 and 1440 px in both themes. It covered the Cards variant in its live, free and new states, and every tab: 1,700 texts, of which 46 couldn't be sampled. The lowest text pairs:
+
+| Theme | Lowest | Where |
+|---|---|---|
+| Light | 5.88:1 | "Yesterday", brick on paper |
+| Black | 5.42:1 | White on the brick Overdue flag |
+
+All text passes 4.5:1. Hover, focus and pressed states weren't measured.
+
+The card itself, calculated from the tokens:
+
+| Pair | Light | Black |
+|---|---|---|
+| Muted text on the card | 7.59 | 8.26 |
+| Overdue text on the card | 6.63 | 8.41 |
+| Tick box edge on the card | 7.64 | 5.11 |
+| Card against the page | 1.13 | 1.21 |
+| Card edge against the page | 1.28 | 1.40 |
+
+The card and its edge are faint in both themes, so the headings and spacing have to carry the separation too.
+
 ## Checked, and not checked
 
-Rendered in headless Chrome at 390 and 1440 px, in Black and Light. Opening an item, the Add menu, tab changes and the New state ran by script. Sample items are invented. It hasn't been run on a real iPhone, and no contrast was measured.
+Rendered in headless Chrome at 390 and 1440 px, in Black and Light. Opening an item, the Add menu, tab changes and the New state ran by script. Sample items are invented. It hasn't been run on a real iPhone.
