@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@source "../node_modules/@blocknote/shadcn";
+@custom-variant dark (&:is([data-theme=black] *));
+
+:root {
+  --paper: #F0F2EC; --ink: #101A14; --muted: #4A574F; --line: #D3D8CF; --press: #E4E7DF;
+  --plate: #00612E; --chalk: #F2F5EE; --yellow: #F4E52E; --on-yellow: #0B0F0D; --brick: #A5371F;
+  --sheet: #FFFFFF;
+  --r: 6px;
+  --text: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --sign: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+[data-theme=black] {
+  --paper: #000; --ink: #F2F5EE; --muted: #A9B6AE; --line: #1F2925; --press: #101613;
+  --brick: #B8432A; --sheet: #101613; color-scheme: dark;
+}
+
+/* Map the shadcn variables onto the Chronos tokens. This is the supported part. */
+:root, [data-theme=black] {
+  --radius: 6px;
+  --background: var(--paper); --foreground: var(--ink);
+  --card: var(--sheet); --card-foreground: var(--ink);
+  --popover: var(--sheet); --popover-foreground: var(--ink);
+  --primary: var(--plate); --primary-foreground: var(--chalk);
+  --secondary: var(--press); --secondary-foreground: var(--ink);
+  --muted-foreground: var(--muted);
+  --accent: var(--press); --accent-foreground: var(--ink);
+  --destructive: var(--brick);
+  --border: var(--line); --input: var(--line); --ring: var(--ink);
+}
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--press); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px); --radius-md: var(--radius); --radius-lg: var(--radius); --radius-xl: var(--radius);
+}
+@layer base { .bn-shadcn * { @apply border-border outline-ring/50; } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 18px/1.4 var(--text); -webkit-font-smoothing: antialiased; }
+.app { max-width: 760px; margin: 0 auto; padding: 0 12px 120px; }
+header h1 { font: 600 30px/1.05 var(--sign); padding: 14px 2px 10px; margin: 0; border-bottom: 1.5px solid var(--plate); }
+main { padding-top: 12px; }
+
+.fab { position: fixed; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); height: 56px; padding: 0 18px;
+  display: flex; align-items: center; gap: 6px; background: var(--plate); color: var(--chalk); border: 0;
+  border-radius: var(--r); font: 600 22px/1 var(--sign); cursor: pointer; z-index: 10; }
+@media (min-width: 900px) { .fab { display: none; } }
+
+.item-ref { display: inline-flex; align-items: baseline; gap: 5px; padding: 0 7px; border-radius: 3px; text-decoration: none; color: var(--ink); background: var(--press); font-weight: 500; }
+.item-ref .k { font: 600 .85em/1 var(--sign); text-transform: uppercase; letter-spacing: .02em; color: var(--muted); }
+
+/* ---- BlockNote theme: primitives from the public CSS-variable layer ---- */
+.bn-root[data-color-scheme] {
+  --bn-text-color-primary: var(--ink); --bn-text-color-menu: var(--ink); --bn-text-color-hovered: var(--ink);
+  --bn-text-color-tooltip: var(--ink); --bn-text-color-muted: var(--muted); --bn-text-color-secondary: var(--muted);
+  --bn-text-color-disabled: color-mix(in srgb, var(--muted) 55%, transparent);
+  --bn-background-color-editor: transparent; --bn-background-color-menu: var(--sheet);
+  --bn-background-color-hovered: var(--press); --background-color-tooltip: var(--press);
+  --bn-background-color-tooltip: var(--press); --bn-background-color-disabled: transparent;
+  --bn-text-color-selected: var(--paper); --bn-background-color-selected: var(--ink);
+  --bn-border-color: var(--line); --bn-border-color-strong: var(--muted); --bn-focus-ring-color: var(--ink);
+  --bn-font-family-default: var(--text);
+  --bn-radius-small: 4px; --bn-radius-medium: 6px; --bn-radius-large: 6px;
+  --bn-accent-color: var(--plate);
+  --bn-shadow-default: 0 6px 18px rgba(16,26,20,.16); --bn-shadow-subtle: none;
+}
+.bn-root[data-color-scheme=dark] { --bn-shadow-default: none; --bn-border-color: #2A3630; --bn-accent-color: #4AA969; }
+.bn-container, .bn-editor { font-family: var(--text); }
+.bn-editor { padding-inline: 0; }
+.bn-block-content[data-content-type=heading] { font-family: var(--sign); font-weight: 600; letter-spacing: 0; }
+
+/* shadcn layer: the popovers, menus and toolbar are Tailwind classes driven by these variables */
+:root, [data-theme=black] { --accent: var(--plate); --accent-foreground: var(--chalk); --ring: var(--muted); }
+.bn-root { --bn-text-color-muted: var(--muted); }
+.bn-shadcn .bn-suggestion-menu, .bn-shadcn .bn-toolbar, .bn-shadcn [data-slot=dropdown-menu-content], .bn-shadcn [data-slot=select-content] {
+  font-family: var(--text); font-size: 17px; box-shadow: none; border-radius: var(--r); }
+[data-theme=light] .bn-suggestion-menu, [data-theme=light] .bn-toolbar { box-shadow: 0 6px 18px rgba(16,26,20,.14); }
+.bn-suggestion-menu-label { font: 600 18px/1.1 var(--sign); color: var(--muted); text-transform: none; letter-spacing: .01em; padding-top: 10px; }
+.bn-suggestion-menu-item { border-radius: var(--r); font-size: 18px; min-height: 44px; }
+.bn-editor a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.bn-editor input[type=checkbox] { accent-color: var(--plate); width: 18px; height: 18px; border-radius: 0; }
+[data-theme=black] .bn-editor input[type=checkbox] { accent-color: #7F8F87; }
+.bn-toolbar button, .bn-toolbar [role=combobox] { border-radius: 4px; }
+@media (max-width: 700px) { .bn-toolbar button, .bn-toolbar [role=combobox] { min-width: 44px; min-height: 44px; } }
+.bn-side-menu button { border-radius: 4px; }
+
+.bn-suggestion-menu-item { min-height: 0; }
+button.bn-suggestion-menu-item { min-height: 44px; }
+.bn-shadcn .bn-editor a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.bn-shadcn .bn-editor a.item-ref { text-decoration: none; }
+.bn-shadcn .bn-editor a.item-ref:hover { box-shadow: inset 0 -2px 0 var(--ink); }
+.bn-editor ::selection { background: color-mix(in srgb, var(--plate) 38%, transparent); }
+[data-theme=black] .bn-editor ::selection { background: color-mix(in srgb, #4AA969 45%, transparent); }
+.bn-editor .ProseMirror-selectednode { outline-color: var(--ink); }
+
+button.bn-suggestion-menu-item[aria-selected=true] svg, button.bn-suggestion-menu-item[aria-selected=true] span { color: inherit; }
+.bn-suggestion-menu { max-width: calc(100vw - 24px); }
+.bn-block-content[data-content-type=heading][data-level="1"] { font-size: 40px; line-height: 1.05; padding-block: 10px 4px; }
+.bn-block-content[data-content-type=heading][data-level="2"] { font-size: 30px; line-height: 1.1; }
+.bn-block-content[data-content-type=heading][data-level="3"] { font-size: 24px; line-height: 1.1; }
+@media (max-width: 700px) {
+  .bn-toolbar { max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; }
+  .bn-toolbar button, .bn-toolbar [role=combobox] { min-width: 40px; min-height: 40px; flex: none; }
+  .bn-editor { padding-left: 28px; margin-left: -4px; }
+  .bn-side-menu button { min-width: 28px; min-height: 40px; }
+}
+
+.bn-block-content[data-content-type=heading] { --level: 2.1em; font-size: 18px; line-height: 1.05; padding-block: 14px 4px; }
+.bn-block-content[data-content-type=heading][data-level="2"] { --level: 1.6em; }
+.bn-block-content[data-content-type=heading][data-level="3"] { --level: 1.3em; }
+.bn-block-content[data-content-type=heading] .bn-inline-content { line-height: 1.08; }
+.bn-editor ::selection { background: color-mix(in srgb, var(--plate) 30%, transparent); }
+[data-theme=black] .bn-editor ::selection { background: #1E6B40; color: #fff; }
+@media (hover: none) { .bn-shadcn .bn-editor a.item-ref:hover { box-shadow: none; } }
+
+.bn-suggestion-menu-item span.text-base { font: 500 18px/1.2 var(--text); }
+.bn-suggestion-menu-item span.text-xs.block { font: 400 15px/1.2 var(--text); opacity: .8; }
+.bn-suggestion-menu-item [data-position=right] { font: 600 16px/1 var(--sign); }
+
+.bn-shadcn .bn-side-menu-button.bn-side-menu-button { color: var(--muted); }
+.bn-shadcn .bn-side-menu-button:hover { background: var(--press); color: var(--ink); }
+.bn-suggestion-menu-item[aria-selected=true] [data-slot=badge] { background: rgba(0,0,0,.28); color: var(--chalk); }
+@media (max-width: 700px) {
+  .bn-suggestion-menu-item [data-position=right] { display: none; }
+  .bn-suggestion-menu { width: calc(100vw - 32px) !important; max-width: calc(100vw - 32px) !important; }
+}
+
+body:has(.bn-mobile-formatting-toolbar) .fab { display: none; }
+
+[data-slot=dropdown-menu-content] { font-family: var(--text); font-size: 17px; border-radius: var(--r); box-shadow: none; }
+[data-theme=light] [data-slot=dropdown-menu-content] { box-shadow: 0 6px 18px rgba(16,26,20,.14); }
+[data-slot=dropdown-menu-item] { min-height: 40px; border-radius: 4px; font-size: 17px; }
+
+.ref-menu { display: grid; padding: 4px; min-width: 260px; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r); font-family: var(--text); }
+[data-theme=light] .ref-menu { box-shadow: 0 6px 18px rgba(16,26,20,.14); }
+.ref-menu button { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: 500 18px/1.2 var(--text); text-align: left; cursor: pointer; }
+.ref-menu button span { font: 600 17px/1 var(--sign); color: var(--muted); }
+.ref-menu button[aria-selected=true] { background: var(--plate); color: var(--chalk); }
+.ref-menu button[aria-selected=true] span { color: var(--chalk-muted, #D4ECD9); }
+.ref-menu .none { padding: 12px; color: var(--muted); }
+
+.ref-menu button { align-items: center; height: 44px; }
+.ref-menu button b { font-weight: 500; }
+.ref-menu { padding-block: 4px; }
