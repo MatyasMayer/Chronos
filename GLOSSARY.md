@@ -41,11 +41,11 @@ _Avoid_: Page, document
 ## Imports
 
 **Import**:
-A connection to an outside source, such as the Sirius timetable, that brings Events and Tasks into Chronos and keeps them up to date. What it brought in stays when the connection ends.
+A connection to an outside source, such as the Sirius timetable, that brings Events, Tasks, Semesters and Subjects into Chronos and keeps them up to date. What it brought in stays when the connection ends.
 _Avoid_: Feed, subscription, sync
 
 **Cancelled**:
-The state of an imported Event or Task that left its Import but was kept because the owner had changed it.
+The state of an imported Event or Task that left its Import but was kept because the owner had changed it or attached something to it.
 _Avoid_: Deleted, removed
 
 ## Offline
