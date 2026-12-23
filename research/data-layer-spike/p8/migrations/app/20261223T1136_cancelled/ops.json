@@ -1,0 +1,98 @@
+[
+  {
+    "id": "column.public.task.cancelled",
+    "label": "Add column \"cancelled\" to \"task\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancelled",
+        "table": "task"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancelled\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "task",
+          "cancelled"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cancelled\" on \"task\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancelled\"",
+        "sql": "ALTER TABLE \"public\".\"task\" ADD COLUMN \"cancelled\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancelled\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "task",
+          "cancelled"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cancelled\" on \"task\""
+        }
+      },
+      {
+        "description": "verify column \"cancelled\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "task",
+          "cancelled",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"cancelled\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "task",
+          "cancelled",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sync.no-delete",
+    "label": "Refuse hard deletes",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "absent",
+        "sql": "SELECT to_regproc('public.refuse_delete') IS NULL"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create",
+        "sql": "create function refuse_delete() returns trigger language plpgsql as $$\nbegin raise exception 'chronos: hard delete on %', tg_table_name using errcode = 'CH002'; end $$;\ncreate trigger task_no_delete before delete on task for each row execute function refuse_delete();\ncreate trigger subject_no_delete before delete on subject for each row execute function refuse_delete();\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "present",
+        "sql": "SELECT to_regproc('public.refuse_delete') IS NOT NULL"
+      }
+    ]
+  }
+]

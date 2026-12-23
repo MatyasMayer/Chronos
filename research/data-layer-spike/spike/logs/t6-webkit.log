@@ -1,0 +1,15 @@
+[webkit]
+1. old tab idle; new tab ready after 496 ms: true
+   new tab: {"idb":20,"verno":2,"tasks":3,"noPriority":0,"outbox":"v2,v2,v2","log":[],"shown":3}
+   old tab writes afterwards: written
+   new tab writes: written
+   old tab: {"idb":20,"verno":1,"tasks":5,"noPriority":2,"outbox":"v2,v2,v2,v1,v2","log":["versionchange->20","close"],"shown":5}
+   new tab: {"idb":20,"verno":2,"tasks":5,"noPriority":2,"outbox":"v2,v2,v2,v1,v2","log":[],"shown":5} page errors 0 0
+   new tab drains: sent 5 { n: 5 }
+2. upgrade while the old tab waits for an answer: {"idb":20,"verno":2,"tasks":3,"noPriority":0,"outbox":"v2,v2,v2","log":[],"shown":3}
+   old tab drain ended: sent 3
+   new tab: {"idb":20,"verno":2,"tasks":3,"noPriority":3,"outbox":"","log":[],"shown":3} drain sent 0 results {"applied":3}
+3. old tab inside a 3 s transaction: new tab true after 3801 ms; old transaction committed {"idb":20,"verno":2,"tasks":3,"noPriority":0,"outbox":"v2,v2,v2","log":[],"shown":3}
+4. tab killed during the upgrade; old code reopens: {"idb":10,"verno":1,"tasks":3,"noPriority":3,"outbox":"v1,v1,v1","log":[],"shown":3}
+   new code retries: {"idb":20,"verno":2,"tasks":3,"noPriority":0,"outbox":"v2,v2,v2","log":[],"shown":3}
+5. old code opens the upgraded database: true written {"idb":20,"verno":1,"tasks":4,"noPriority":1,"outbox":"v2,v2,v2,v1","log":[],"shown":4}

@@ -1,0 +1,13 @@
+prisma 8.0.1
+create                     returned=bigint:67 matches=true counter+1
+update                     returned=bigint:68 matches=true counter+1
+update (same value)        returned=bigint:69 matches=true counter+1
+upsert (insert)            returned=bigint:70 matches=true counter+1
+upsert (update)            returned=bigint:72 matches=true counter+2
+create 3 at once           returned=bigint:73,bigint:74,bigint:75 matches=true counter+3
+update 2 at once           returned=bigint:76,bigint:77 matches=true counter+2
+create, no lock            refused: {"name":"SqlQueryError","sqlState":"CH001"} | chronos: write to task without lock_sync()
+tx, no lock                refused: {"name":"SqlQueryError","sqlState":"CH001"} | chronos: write to task without lock_sync()
+guard does not leak on a reused connection
+after rollback counter + 0
+mutation id twice: [ true, false, 'l' ]

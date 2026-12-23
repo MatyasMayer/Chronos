@@ -1,0 +1,6 @@
+// The same 3 s Import as t4, but write transactions wait in the process, not on a database connection.
+import { randomUUID as id } from 'node:crypto'; import { sleep } from './modes.mjs';
+for (const which of ['7', '8']) { const m = await import(which === '7' ? './orm7.mjs' : '../p8/orm8.mjs'); const db = m.makeDb(`postgres://chronos:chronos@127.0.0.1:54866/p${which}`); await db.getTask(id()); const reads = [], fails = [];
+  let tail = Promise.resolve(); const write = (fn, o) => { const run = tail.then(() => db.tx(async (t) => { await t.lock(); return fn(t); }, o)); tail = run.catch(() => {}); return run; };
+  for (let r = 0; r < 5; r++) { const imp = write(async (t) => { await t.createTask({ id: id(), title: 'import' }); await sleep(3000); }, { timeout: 10000 }); await sleep(50); const ws = Array.from({ length: 12 }, () => write((t) => t.createTask({ id: id(), title: 'w' }))); await sleep(50); const s = performance.now(); await db.getTask(id()); reads.push((performance.now() - s).toFixed(1)); await imp; fails.push((await Promise.allSettled(ws)).filter((x) => x.status === 'rejected').length); }
+  console.log(`${m.name}: 5 runs, read while the Import holds the lock ${reads.join(' ')} ms; failed writes ${fails.join(' ')} of 12`); await db.end(); }

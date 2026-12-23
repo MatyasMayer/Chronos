@@ -1,0 +1,24 @@
+## prisma 8.0.1, chrome, design
+random offline edits, one clock 5 h ahead, the other 2 h behind
+   10 runs, 249 edits: rows that differ between server and a device 0, fields whose winner is not the last edit 0 of 146, left in a queue 0
+clock jumps 3 h ahead while offline
+   10 runs: second of two offline edits lost 0; device B's later edit lost on the server 0; device A keeps showing its own old value 10; still wrong after two more rounds 10
+clock jumps 3 h back while offline
+   10 runs: device's own order broken 0; older edit from B beats A's newest 10; devices disagree 0
+clock changed while offline, other device edits in between
+   as is: runs with a wrong winner, clock 3 h ahead 5 of 10, 3 h back 10 of 10; devices disagree 0, 0
+chaos
+   10 runs, 276 edits, 43 crashes, 57 duplicate answers: runs that did not end equal 6; rows that differ 7; left in a queue 46; page errors 0
+Import against the owner
+   10 runs: owner's offline edit overwritten by a later Import run 0; untouched field stopped following 0; other device wrong 0; edited item that left its source ended up deleted 10, not marked Cancelled 10; untouched missing item not deleted / owner-deleted item back 0
+pull answers arrive out of order
+   10 runs: value went back 0; checkpoint ended lower 10; still different after another sync 0
+two clamped edits in one batch
+   second edit lost in 0 of 200 pairs
+the same request many times
+   20 copies at once: { applied: 1, duplicate: 19 } counter 1
+   replay after the id list was pruned: normal clock -> "newer"; clock that had been clamped -> "from a fast clock" (should be "newer")
+one bad change in the queue
+   drain sent 3 ; failed: failed:missing-parent, failed:not-found ; good one on server: good ; unknown field reported and dropped
+restored backup
+   ERROR Protocol error (Runtime.callFunctionOn): Target closed []

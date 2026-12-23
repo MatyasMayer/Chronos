@@ -1,0 +1,44 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../gen"
+}
+datasource db {
+  provider = "postgresql"
+}
+model SyncState {
+  id    Int    @id
+  seq   BigInt @default(0)
+  epoch String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  @@map("sync_state")
+}
+model Subject {
+  id      String  @id @db.Uuid
+  name    String
+  clocks  Json    @default("{}")
+  deleted Boolean @default(false)
+  seq     BigInt  @default(0)
+  tasks   Task[]
+  @@index([seq])
+  @@map("subject")
+}
+model Task {
+  id         String   @id @db.Uuid
+  subjectId  String?  @map("subject_id") @db.Uuid
+  subject    Subject? @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  title      String
+  done       Boolean  @default(false)
+  due        String?
+  externalId String?  @unique @map("external_id")
+  clocks     Json     @default("{}")
+  deleted    Boolean  @default(false)
+  cancelled  Boolean  @default(false)
+  seq        BigInt   @default(0)
+  @@index([seq])
+  @@map("task")
+}
+model AppliedMutation {
+  id Int    @id @default(autoincrement())
+  mutationId String @unique @map("mutation_id") @db.Uuid
+  at DateTime @default(now())
+  @@map("applied_mutation")
+}

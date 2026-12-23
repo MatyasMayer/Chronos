@@ -1,0 +1,24 @@
+## prisma 7.10.1
+1. import holds lock 3 s, pool 10, default options
+   read (needs no lock): ok after 3079 ms
+   12 writes: {
+  'ok N ms': [
+    '3395 ms', '3253 ms',
+    '3572 ms', '3447 ms',
+    '3435 ms', '3539 ms',
+    '3273 ms', '3357 ms',
+    '3559 ms'
+  ],
+  'FAILED N ms P2028: Transaction API error: Unable to start a transaction in the given time.': [ '2018 ms', '2018 ms', '2018 ms' ]
+}
+2. holder stalls for 20 s, default options; second writer: ok after 5091 ms
+   holder: FAILED 20127 ms P2028: Transaction API error: A commit cannot be executed on an expired transaction. The timeout for this transaction was 5000 ms, however 20055 ms passed since the start of the
+3. lock_timeout 1.5 s, idle_in_transaction 2.5 s: writer: FAILED 1694 ms P2010: Raw query failed. Code: `55P03`. Message: `canceling statement due to lock timeout`
+   next writer, after the idle limit: ok after 18 ms
+   holder: Error: Client has encountered a connection error and is not queryable
+4. REPEATABLE READ writers: 44 of 200 ok; {
+  'P2010: Raw query failed. Code: `40001`. Message: `could not serialize access due to concurrent update`': 156
+}
+5. write after the lock was rolled back with its savepoint: refused CH001
+6. session-wide flag "1" with the transaction-id guard: refused CH001
+7. hard delete: refused CH002

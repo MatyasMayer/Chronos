@@ -1,0 +1,7 @@
+## prisma 7.10.1
+lost rows  sequence, one statement: missed 698 531 590 532 549 of 1800 each; errors 0 0 0 0 0; counter 0 0 0 0 0
+lost rows  counter, two statements: missed 409 439 424 410 412 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+lost rows  counter, one statement: missed 0 0 0 0 0 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+lost rows  counter, ORM, repeatable read tx: missed 0 0 0 0 0 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+opposite order, trigger only: deadlocks 20/20 rounds, other errors 0, mean 1141 ms per round {"c":"P2034","m":{"modelName":"Task","driverAdapterError":{"name":"DriverAdapterError","cause":{"originalCode":"40P01","originalMessage":"deadlock detected","ki
+opposite order, counter: deadlocks 0/20 rounds, other errors 0, mean 34 ms per round 

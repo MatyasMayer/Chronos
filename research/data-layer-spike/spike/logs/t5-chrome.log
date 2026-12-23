@@ -1,0 +1,31 @@
+[chrome] live query in a second tab
+   Chrome/159.0.8154.110
+   100 writes: other tab saw 100, median 1 ms, p95 2, max 3; writing tab median 1 ms
+   with 2,000 more rows: median 19 ms, max 27
+   (9 s)
+[chrome] change and outbox entry stay together when the tab dies
+   renderer crash x20 during a write burst: mismatched 0, runs that lost a finished write 0, rows at the end 602
+   whole browser killed x20: mismatched 0, runs that lost a finished write 0
+   (42 s)
+[chrome] tab killed in the middle of sending
+   killed before the server applied it, resend only "pending" x20: entries found as "sending" in 20 runs, still queued after a drain in 20, "duplicate" answers 0, wrong server state 0
+   killed before the server applied it, resend "sending" too x20: entries found as "sending" in 20 runs, still queued after a drain in 0, "duplicate" answers 100, wrong server state 0
+   killed after it, answer lost, resend only "pending" x20: entries found as "sending" in 20 runs, still queued after a drain in 20, "duplicate" answers 0, wrong server state 0
+   killed after it, answer lost, resend "sending" too x20: entries found as "sending" in 20 runs, still queued after a drain in 0, "duplicate" answers 100, wrong server state 0
+   (59 s)
+[chrome] two tabs drain at once
+   Web Locks x20, 60 entries each: sent 60 per run, duplicates 0, wrong end state 0, answers {"sent":20,"busy":20}
+   no lock x20, 60 entries each: sent 80 per run, duplicates 20, wrong end state 0, answers {"sent":40}
+   leader killed while sending: other tab before "busy", then "sent 10" after 64 ms
+   (51 s)
+[chrome] a server that never answers
+   no fetch timeout: other tab says "busy" after 15 s
+   2 s fetch timeout: other tab says "sent 3" after 2.2 s
+   (19 s)
+[chrome] clock kept in memory or in the store
+   per tab in memory: 0 pairs of edits to one field with the same clock, of 400 pairs
+   in meta, same transaction: 0 pairs of edits to one field with the same clock, of 400 pairs
+   (15 s)
+[chrome] signed out
+   401: "sign in", queue {"pending":3}; after sign-in: "sent 3"
+   (1 s)

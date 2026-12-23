@@ -1,0 +1,30 @@
+[webkit] live query in a second tab
+   WebKit 27.2
+   100 writes: other tab saw 100, median 45 ms, p95 46, max 61; writing tab median 45 ms
+   with 2,000 more rows: median 46 ms, max 48
+   (53 s)
+[webkit] change and outbox entry stay together when the tab dies
+   tab close x10 during a write burst: mismatched 0, runs that lost a finished write 0, rows at the end 13
+   (9 s)
+[webkit] tab killed in the middle of sending
+   killed before the server applied it, resend only "pending" x10: entries found as "sending" in 10 runs, still queued after a drain in 10, "duplicate" answers 0, wrong server state 0
+   killed before the server applied it, resend "sending" too x10: entries found as "sending" in 10 runs, still queued after a drain in 0, "duplicate" answers 50, wrong server state 0
+   killed after it, answer lost, resend only "pending" x10: entries found as "sending" in 10 runs, still queued after a drain in 10, "duplicate" answers 0, wrong server state 0
+   killed after it, answer lost, resend "sending" too x10: entries found as "sending" in 10 runs, still queued after a drain in 0, "duplicate" answers 50, wrong server state 0
+   (105 s)
+[webkit] two tabs drain at once
+   Web Locks x10, 60 entries each: sent 60 per run, duplicates 0, wrong end state 0, answers {"sent":10,"busy":10}
+   no lock x10, 60 entries each: sent 60 per run, duplicates 0, wrong end state 0, answers {"sent":20}
+   leader killed while sending: other tab before "busy", then "sent 10" after 1586 ms
+   (329 s)
+[webkit] a server that never answers
+   no fetch timeout: other tab says "busy" after 15.1 s
+   2 s fetch timeout: other tab says "sent 3" after 2.7 s
+   (20 s)
+[webkit] clock kept in memory or in the store
+   per tab in memory: 0 pairs of edits to one field with the same clock, of 200 pairs
+   in meta, same transaction: 0 pairs of edits to one field with the same clock, of 200 pairs
+   (77 s)
+[webkit] signed out
+   401: "sign in", queue {"pending":3}; after sign-in: "sent 3"
+   (2 s)

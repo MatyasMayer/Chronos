@@ -1,0 +1,7 @@
+## prisma 8.0.1
+lost rows  sequence, one statement: missed 718 738 744 722 696 of 1800 each; errors 0 0 0 0 0; counter 0 0 0 0 0
+lost rows  counter, two statements: missed 468 537 518 519 540 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+lost rows  counter, one statement: missed 0 0 0 0 0 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+lost rows  counter, ORM, repeatable read tx: missed 0 0 0 0 0 of 1800 each; errors 0 0 0 0 0; counter 1800 1800 1800 1800 1800
+opposite order, trigger only: deadlocks 20/20 rounds, other errors 0, mean 1123 ms per round {"s":"40P01"}
+opposite order, counter: deadlocks 0/20 rounds, other errors 0, mean 33 ms per round 

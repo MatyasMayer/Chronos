@@ -1,0 +1,22 @@
+pg  1 writer(s) no numbering  median of 5 runs: p50 0.64 ms, p95 1.08 ms, 1443 tx/s
+pg  1 writer(s) counter       median of 5 runs: p50 0.61 ms, p95 1.16 ms, 1409 tx/s
+pg  8 writer(s) no numbering  median of 5 runs: p50 0.88 ms, p95 1.29 ms, 8395 tx/s
+pg  8 writer(s) counter       median of 5 runs: p50 4.72 ms, p95 6.75 ms, 1612 tx/s
+   sync_state size after the runs: 196608 bytes
+   500 rows in one statement: 18 ms
+7   1 writer(s) no numbering  median of 5 runs: p50 0.72 ms, p95 1.26 ms, 1239 tx/s
+7   1 writer(s) counter       median of 5 runs: p50 0.98 ms, p95 1.67 ms, 916 tx/s
+7   8 writer(s) no numbering  median of 5 runs: p50 2.67 ms, p95 4.56 ms, 2834 tx/s
+7   8 writer(s) counter       median of 5 runs: p50 4.07 ms, p95 25.73 ms, 1039 tx/s
+   sync_state size after the runs: 49152 bytes
+   500 rows in one statement: 16 ms
+   500 single creates in one ORM transaction: 158 ms (the lock is held that long)
+   500 rows with the batch create: 96 ms
+8   1 writer(s) no numbering  median of 5 runs: p50 1.00 ms, p95 1.76 ms, 892 tx/s
+8   1 writer(s) counter       median of 5 runs: p50 1.30 ms, p95 2.19 ms, 700 tx/s
+8   8 writer(s) no numbering  median of 5 runs: p50 3.76 ms, p95 6.53 ms, 1934 tx/s
+8   8 writer(s) counter       median of 5 runs: p50 3.78 ms, p95 20.68 ms, 898 tx/s
+   sync_state size after the runs: 73728 bytes
+   500 rows in one statement: 14 ms
+   500 single creates in one ORM transaction: 243 ms (the lock is held that long)
+   500 rows with the batch create: 35 ms

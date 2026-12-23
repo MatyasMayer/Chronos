@@ -1,0 +1,10 @@
+node_modules/
+gen/
+dist/
+profiles/
+pgdata/
+edb/
+*.dump
+.env
+pw.txt
+pg.log

@@ -1,0 +1,16 @@
+[chrome] Dexie default, 5 runs {
+  'old tab after the upgrade: written': 5,
+  'old tab told to reload: false': 5,
+  'old code opening the new database: true': 5,
+  'old code write: written': 5,
+  'new tab still works: written': 5,
+  'v1 entries after the upgrade: 2': 5
+}
+[chrome] with the guard, 5 runs {
+  'old tab after the upgrade: refused DatabaseClosedError': 5,
+  'old tab told to reload: true': 5,
+  'old code opening the new database: failed Error': 5,
+  'old code write: refused DatabaseClosedError': 5,
+  'new tab still works: written': 5,
+  'v1 entries after the upgrade: 0': 5
+}

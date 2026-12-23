@@ -1,0 +1,22 @@
+## prisma 8.0.1
+1. import holds lock 3 s, pool 10, default options
+   read (needs no lock): ok after 3643 ms
+   12 writes: {
+  'ok N ms': [
+    '3862 ms', '3786 ms',
+    '3934 ms', '3916 ms',
+    '3838 ms', '3900 ms',
+    '3886 ms', '3820 ms',
+    '3965 ms', '3797 ms',
+    '3939 ms', '3943 ms'
+  ]
+}
+2. holder stalls for 20 s, default options; second writer: still waiting after 16 s
+   holder: committed 20929 ms
+3. lock_timeout 1.5 s, idle_in_transaction 2.5 s: writer: FAILED 1577 ms 55P03: canceling statement due to lock timeout
+   next writer, after the idle limit: ok after 124 ms
+   holder: RUNTIME.TRANSACTION_ROLLBACK_FAILED: Transaction rollback failed after callback error
+4. REPEATABLE READ writers: 57 of 200 ok; { '40001: could not serialize access due to concurrent update': 143 }
+5. write after the lock was rolled back with its savepoint: refused CH001
+6. session-wide flag "1" with the transaction-id guard: refused CH001
+7. hard delete: refused CH002

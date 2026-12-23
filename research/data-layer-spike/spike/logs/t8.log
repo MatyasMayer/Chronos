@@ -1,0 +1,12 @@
+first start: epoch changed or first start | restart: same home | counter 5, rows 5, highest seq 5, epoch 417e581f
+after VACUUM FULL: same home
+pg_dump ok
+restore into a new database: ok
+   counter 5, rows 5, highest seq 5, epoch 417e581f | start: epoch changed or first start | counter 5, rows 5, highest seq 5, epoch 4c68d55f
+restore over the same database with --clean: ok
+   start: epoch changed or first start | counter 5, rows 5, highest seq 5, epoch c018ad02
+data-only restore: exit 1: pg_restore: error: COPY failed for table "task": ERROR:  chronos: write to task without lock_sync()
+   0 tasks
+data-only with --disable-triggers: ok
+   start: epoch changed or first start | counter 5, rows 5, highest seq 5, epoch f3809f11
+ordinary role may read the identifier: yes

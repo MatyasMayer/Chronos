@@ -1,0 +1,44 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model SyncState {
+  id    Int    @id
+  seq   BigInt @default(0)
+  epoch Uuid   @default(sql`gen_random_uuid()`)
+  @@map("sync_state")
+}
+model Subject {
+  id      Uuid    @id
+  name    String
+  clocks  Jsonb   @default(json`{}`)
+  deleted Boolean @default(false)
+  seq     BigInt  @default(0)
+  tasks   Task[]
+  @@index([seq])
+  @@map("subject")
+}
+model Task {
+  id         Uuid     @id
+  subjectId  Uuid?    @map("subject_id")
+  subject    Subject? @relation(fields: [subjectId], references: [id])
+  title      String
+  done       Boolean  @default(false)
+  due        String?
+  externalId String?  @unique @map("external_id")
+  clocks     Jsonb    @default(json`{}`)
+  deleted    Boolean  @default(false)
+  cancelled  Boolean  @default(false)
+  seq        BigInt   @default(0)
+  @@index([seq])
+  @@map("task")
+}
+model AppliedMutation {
+  id         Int      @id @default(autoincrement())
+  mutationId Uuid     @unique @map("mutation_id")
+  at         DateTime @default(now())
+  @@map("applied_mutation")
+}

@@ -1,0 +1,4 @@
+## prisma 8.0.1, chrome, design
+restored backup
+   epoch NOT bumped, 10 runs: a device misses a row made after the restore 10; edit made after the backup gone 10; item created after the backup gone 10; queued child of a lost Subject gone 10; queued edit of a lost item gone 10; failed queue entries 20; runs where devices and server still differ 10
+   epoch bumped, 10 runs: a device misses a row made after the restore 0; edit made after the backup gone 10; item created after the backup gone 10; queued child of a lost Subject gone 10; queued edit of a lost item gone 10; failed queue entries 20; runs where devices and server still differ 0

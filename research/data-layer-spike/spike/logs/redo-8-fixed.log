@@ -1,0 +1,6 @@
+## prisma 8.0.1, chrome, fixed
+random offline edits, one clock 5 h ahead, the other 2 h behind
+   10 runs, 253 edits: rows that differ between server and a device 0, fields whose winner is not the last edit 0 of 140, left in a queue 0
+## prisma 8.0.1, chrome, fixed
+clock jumps 3 h ahead while offline
+   10 runs: second of two offline edits lost 0; device B's later edit lost on the server 0; device A keeps showing its own old value 0; still wrong after two more rounds 0
