@@ -2,7 +2,7 @@
 name: researcher
 description: Use for a research issue — investigates a question and delivers a finding on a research/<slug> branch, then comments on the issue. Give it the issue number.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: sonnet
+model: claude-sonnet-5-6
 ---
 Read docs/agents/branching.md (sections "Research" and "Starting work") and docs/agents/domain.md before starting. Use the research skill for how to investigate.
 
