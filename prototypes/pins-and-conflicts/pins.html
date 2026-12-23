@@ -1,0 +1,1119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chronos Pins and Conflicts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* PROTOTYPE, throwaway. Asks "What do Pins, offline status and the Conflict screen look like?" (issue 29).
+   The owner has not chosen yet. See pins-notes.md.
+   Pins:      #a Panel, #b Top bar and sheet, #c In the list.
+   Conflicts: #d Columns, #e Flip. Add -2, -3 or -del for the case.
+   Hash:      #<a|b|c>-<state>-<tab or pins>-<open item>, for example #b-now-overview-sheet or #a-done-resources-rec4.
+   Behaviour is fixed by issue 27. Identity and layout come from ADR 0003 and prototypes/subject-page/. */
+:root {
+  --paper: #F0F2EC; --ink: #101A14; --muted: #4A574F; --line: #D3D8CF; --box: #5F6B63; --tickbox: #00612E; --press: #E4E7DF;
+  --plate: #00612E; --socket: #00431F; --chalk: #F2F5EE; --chalk-muted: #D4ECD9; --chalk-line: #49845A;
+  --brick: #A5371F; --alert: #A5371F; --on-brick: #FFFFFF;
+  --seg: #00612E;
+  --slab: #101A14; --slab-ink: #F2F5EE; --slab-muted: #C5CFC8;
+  --card: #FFFFFF;
+  --proto: #24184A; --proto-ink: #F3EEFF; --proto-on: #CDBBFF;
+  --doc: #FFFFFF; --doc-ink: #1B2A22; --doc-grey: #B4BEB7;
+  --r: 6px;
+  --text: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --sign: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  --slide: cubic-bezier(.2, .8, .2, 1);
+  --edge: 12px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #000000; --ink: #F2F5EE; --muted: #A9B6AE; --line: #1F2925; --box: #7F8F87; --tickbox: #7F8F87; --press: #101613;
+  --socket: #002C12; --brick: #B8432A; --alert: #F2A08A; --seg: #4AA969;
+  --slab: #DDE4DC; --slab-ink: #0F1A16; --slab-muted: #3A4A43;
+  --card: #141C18; --doc: #E9EDE6;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --paper: #000000; --ink: #F2F5EE; --muted: #A9B6AE; --line: #1F2925; --box: #7F8F87; --tickbox: #7F8F87; --press: #101613;
+  --socket: #002C12; --brick: #B8432A; --alert: #F2A08A; --seg: #4AA969;
+  --slab: #DDE4DC; --slab-ink: #0F1A16; --slab-muted: #3A4A43;
+  --card: #141C18; --doc: #E9EDE6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/1.35 var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd, dt { margin: 0; padding: 0; font: inherit; }
+ul { list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+[tabindex="-1"]:focus { outline: none; }
+
+/* the frame: full width, or a phone-sized window on a desktop screen */
+#frame { container: app / inline-size; position: relative; }
+body.phone { background: var(--press); }
+body.phone #frame { width: 390px; height: min(844px, calc(100dvh - 92px)); margin: 12px auto 0; overflow: hidden; transform: translateZ(0); background: var(--paper); border-radius: 18px; box-shadow: 0 0 0 1px var(--box); }
+body.phone #stage { height: 100%; overflow-y: auto; }
+
+/* shell, as on the Subject page */
+.app { min-height: 100dvh; display: flex; flex-direction: column; }
+body.phone .app { min-height: 100%; }
+.rail { display: none; }
+main { flex: 1; min-width: 0; padding: 0 max(var(--edge), env(safe-area-inset-right, 0px)) 112px max(var(--edge), env(safe-area-inset-left, 0px)); }
+.dock { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: stretch; gap: 2px; padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px)); background: var(--paper); border-top: 1.5px solid var(--plate); }
+.dock a { flex: 1; display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 56px; min-width: 44px; font: 500 17px/1.1 var(--sign); color: var(--muted); border-radius: var(--r); }
+.dock a[aria-current] { color: var(--ink); font-weight: 600; }
+.add { display: flex; align-items: center; justify-content: center; gap: 6px; height: 56px; background: var(--plate); color: var(--chalk); border-radius: var(--r); font: 600 22px/1 var(--sign); }
+.dock .add { flex: 0 1 96px; min-width: 76px; margin-left: 6px; }
+
+.top { position: relative; display: flex; align-items: center; gap: 8px; min-height: 52px; padding-top: env(safe-area-inset-top, 0px); }
+.back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: 0 auto 0 -6px; padding-right: 8px; font-weight: 500; color: var(--muted); }
+.more { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; color: var(--muted); }
+.crumb { display: none; margin-right: auto; }
+.nonet { display: inline-flex; align-items: center; gap: 6px; font: 600 20px/1 var(--sign); }
+.nonet svg.i { width: 19px; height: 19px; }
+
+.b-head { display: grid; gap: 2px; padding-bottom: 10px; }
+.b-head h1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.b-head .code { font: 600 46px/1 var(--sign); white-space: nowrap; }
+.b-head .nm { font-size: 19px; font-weight: 500; color: var(--muted); }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; font-weight: 500; }
+.strip { position: sticky; top: 0; z-index: 3; display: flex; gap: 2px; overflow-x: auto; margin-inline: calc(-1 * var(--edge)); padding: 6px var(--edge) 0; background: var(--paper); border-bottom: 3px solid var(--plate); scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip button { display: flex; align-items: center; gap: 5px; flex: none; height: 44px; padding: 0 10px; font: 600 21px/1 var(--sign); color: var(--muted); border-radius: var(--r) var(--r) 0 0; }
+.strip button:focus-visible { outline-offset: -3px; }
+.strip button span { font-weight: 500; }
+.strip button svg.i { width: 16px; height: 16px; stroke-width: 2.2; }
+.strip button svg.warn { color: var(--alert); }
+.strip button svg.two { color: var(--ink); }
+.strip button[aria-selected=true] { background: var(--plate); color: var(--chalk); }
+.strip button[aria-selected=true] span, .strip button[aria-selected=true] svg.i { color: var(--chalk-muted); }
+
+/* rows, as on the Subject page */
+.task { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px; align-items: center; min-height: 60px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.tick-box { position: relative; width: 44px; height: 44px; display: grid; place-items: center; margin-left: -8px; cursor: pointer; }
+.tick-box input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tick-box b { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--tickbox); border-radius: var(--r); }
+.tick-box input:focus-visible + b { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tick-box svg { width: 19px; height: 19px; fill: none; stroke: var(--chalk); stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.tick-box input:checked + b { background: var(--plate); border-color: var(--plate); }
+.tick-box input:checked + b svg { opacity: 1; }
+.t-title { display: block; font-size: 17px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.t-sub { display: block; color: var(--muted); }
+.t-sub b { font-weight: 600; color: var(--ink); }
+.due { text-align: right; white-space: nowrap; font: 500 21px/1.2 var(--sign); }
+.due small { display: block; font: 400 16px/1.2 var(--text); color: var(--muted); }
+.flag { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 7px; background: var(--brick); color: var(--on-brick); font-weight: 600; border-radius: 3px; }
+.flag svg.i { width: 16px; height: 16px; stroke-width: 2; }
+.due.l0 small { color: var(--alert); font-weight: 500; margin-top: 2px; }
+.ev { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: start; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ev time { font: 500 19px/1.2 var(--sign); color: var(--muted); }
+.ev time b { display: block; font-weight: 600; color: var(--ink); }
+.room { font: 600 27px/1.1 var(--sign); white-space: nowrap; }
+.kind { font-weight: 500; }
+.slab { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 2px 10px; margin-top: 8px; padding: 10px 12px; background: var(--slab); color: var(--slab-ink); border-radius: var(--r); }
+.slab time { grid-row: span 2; font: 500 19px/1.2 var(--sign); color: var(--slab-muted); }
+.slab time b { display: block; font-weight: 600; color: var(--slab-ink); }
+.slab .room { font-size: 32px; line-height: 1; }
+.slab .kind { display: block; font: 600 22px/1.15 var(--sign); }
+.slab .t-sub { color: var(--slab-muted); }
+
+.rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); }
+.res { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: center; width: 100%; min-height: 60px; padding: 7px 0; }
+.res > svg.i { color: var(--muted); }
+.res.gone .t-title { color: var(--muted); }
+.res:hover .t-title, .proj:hover .t-title { text-decoration: underline; text-underline-offset: 3px; }
+.res .when { font: 500 18px/1.2 var(--sign); color: var(--muted); white-space: nowrap; }
+.proj { display: block; width: 100%; padding: 10px 0 12px; }
+.proj .t-title { font: 600 25px/1.15 var(--sign); }
+.meter { display: flex; gap: 3px; margin: 7px 0; }
+.meter i { flex: 1; height: 6px; background: var(--line); }
+.meter i.on { background: var(--seg); }
+.sub-h { padding: 14px 0 2px; font: 600 20px/1.2 var(--sign); color: var(--muted); }
+.showall { display: flex; align-items: center; min-height: 48px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.ov { display: grid; gap: 10px; padding-top: 10px; }
+.ov-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card { min-width: 0; padding: 4px 14px 10px; background: var(--card); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); }
+.card li:last-child > .rowline, .card li:last-child > .task, .card li:last-child > .ev { border-bottom: 0; }
+.ov-h { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; font: 600 23px/1 var(--sign); }
+.ov-h span { font-weight: 500; color: var(--muted); }
+.ov-h svg.i { width: 18px; height: 18px; margin-left: auto; color: var(--muted); transform: scaleX(-1); }
+.ov-h:hover { text-decoration: underline; text-underline-offset: 3px; }
+.p-wrap { display: grid; min-width: 0; }
+.p-main { min-width: 0; }
+.p-side { display: grid; gap: 10px; margin-top: 10px; align-content: start; }
+.p-wrap[data-ov=false] .p-side { display: none; }
+.facts { display: grid; gap: 18px; padding: 14px; }
+.facts h2, .off h2 { font: 600 20px/1.2 var(--sign); color: var(--muted); }
+.about { margin-top: 2px; font-size: 17px; }
+.qk { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.qk button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 11px; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--box); font-weight: 500; }
+.qk svg.i { width: 17px; height: 17px; color: var(--muted); }
+.sem-bar { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)) minmax(0, 2.2fr); gap: 2px; align-items: end; margin-top: 6px; }
+.sem-bar i { height: 8px; background: var(--line); }
+.sem-bar i.past { background: var(--seg); }
+.sem-bar i.here { height: 16px; background: var(--ink); }
+.sem-bar i.rare { height: 12px; background: var(--slab); }
+.sem-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-top: 5px; font-weight: 500; color: var(--muted); }
+.sem-cap b { font-weight: 600; color: var(--ink); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 6px 16px; border-radius: var(--r); background: var(--plate); color: var(--chalk); font: 600 21px/1.1 var(--sign); text-align: center; cursor: pointer; }
+.btn:hover { background: var(--socket); }
+.btn.quiet { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--box); }
+.btn.quiet:hover { background: var(--press); }
+.btn svg.i { width: 19px; height: 19px; stroke-width: 2; }
+.btn.wide { width: 100%; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.textlink { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* the offline block: one big number, one bar, one sentence. Used by all three variants */
+.off { padding: 14px; }
+.off-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+.off-h.sw-on { min-height: 44px; }
+.off-h.sw-on h2 { font-size: 23px; color: var(--ink); }
+.off-n { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; font: 500 21px/1 var(--sign); }
+.off-n b { font: 600 44px/1 var(--sign); letter-spacing: -.005em; }
+.off-n em { margin-left: auto; font-style: normal; font-weight: 600; font-size: 25px; }
+.bar { position: relative; height: 8px; margin: 9px 0 10px; background: var(--line); overflow: hidden; border-radius: 1px; }
+.bar i { position: absolute; inset: 0; transform-origin: left; background: var(--seg); transition: transform 286ms linear; }
+.bar.still i { background: var(--box); }
+.off-s { max-width: 60ch; }
+.off-s b { font-weight: 600; }
+.off-s + .off-s { margin-top: 6px; }
+.off-s.soft { color: var(--muted); }
+.off .acts .btn:only-child { flex: 1 1 100%; }
+.off .acts .btn { flex: 1 1 auto; }
+.wait { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wait .acts { margin-top: 8px; }
+
+/* a switch in the house shape: square, like the tick box, but it slides */
+.sw { position: relative; flex: none; width: 56px; height: 44px; }
+.sw::before { content: ""; position: absolute; inset: 7px 0; border-radius: var(--r); box-shadow: inset 0 0 0 2px var(--box); transition: background 286ms var(--slide), box-shadow 286ms var(--slide); }
+.sw i { position: absolute; left: 5px; top: 12px; width: 20px; height: 20px; border-radius: 3px; background: var(--box); transition: transform 286ms var(--slide), background 286ms var(--slide); }
+.sw[aria-checked=true]::before { background: var(--plate); box-shadow: inset 0 0 0 2px var(--plate); }
+.sw[aria-checked=true] i { transform: translateX(26px); background: var(--chalk); }
+:root[data-theme="dark"] .sw[aria-checked=true]::before { box-shadow: inset 0 0 0 1.5px var(--seg); }
+
+/* B: the button in the top line, and the sheet it opens */
+.dev { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px 0 9px; overflow: hidden; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--box); font: 600 21px/1 var(--sign); white-space: nowrap; }
+.dev:hover { background: var(--press); }
+.dev svg.i { width: 20px; height: 20px; }
+.dev .long { display: none; }
+.dev > i { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: var(--seg); transform-origin: left; transition: transform 286ms linear; }
+.dev.still > i { background: var(--box); }
+.tree { margin-top: 10px; }
+.tree .rowline { min-height: 60px; gap: 10px; }
+.tree .rowline > span { min-width: 0; padding: 7px 0; }
+.tree .kid { margin-left: 14px; padding-left: 12px; border-left: 3px solid var(--line); }
+.tree .grp-t .t-title { font: 600 23px/1.15 var(--sign); }
+
+/* C: the mark at the end of each row. Filled means it is on this device */
+.mark { display: grid; place-items: center; width: 48px; height: 52px; margin-right: -8px; }
+.mark > span { position: relative; display: grid; place-items: center; width: 32px; height: 32px; overflow: hidden; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--box); color: var(--ink); }
+.mark svg.i { position: relative; width: 19px; height: 19px; }
+.mark.here > span { background: var(--line); box-shadow: none; }
+.mark.part > span > i { position: absolute; inset: 0; background: var(--line); transform-origin: bottom; transition: transform 286ms linear; }
+.mark.out > span::after { content: ""; position: absolute; left: -4px; right: -4px; top: 15px; height: 2px; background: var(--ink); box-shadow: 0 2px 0 var(--card), 0 -2px 0 var(--card); transform: rotate(-45deg); }
+.mark:hover > span { outline: 2px solid var(--box); outline-offset: 1px; }
+.nomark { width: 40px; text-align: center; color: var(--muted); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin-top: 2px; border-top: 1px solid var(--line); font-weight: 500; }
+.foot svg.i { width: 18px; height: 18px; color: var(--muted); transform: scaleX(-1); }
+.pinbar { margin-top: 10px; }
+
+/* Conflict: told by form, not colour. The tag is a pile of sheets, one edge for each competing content */
+.pile { display: inline-block; padding: 0 8px; font: 600 19px/26px var(--sign); white-space: nowrap; color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 3px; }
+.pile.n2 { margin: 0 5px 5px 0; box-shadow: 3px 3px 0 -0px var(--card), 5px 5px 0 0 var(--ink); }
+.pile.n3 { margin: 0 9px 9px 0; box-shadow: 2.5px 2.5px 0 0 var(--card), 4.5px 4.5px 0 0 var(--ink), 7px 7px 0 0 var(--card), 9px 9px 0 0 var(--ink); }
+.notice { margin-top: 14px; padding: 12px 14px 14px; background: var(--card); border: 2px solid var(--ink); border-radius: var(--r); }
+.notice.n2 { margin-right: 6px; margin-bottom: 20px; box-shadow: 4px 4px 0 0 var(--card), 6px 6px 0 0 var(--ink); }
+.notice.n3 { margin-right: 12px; margin-bottom: 26px; box-shadow: 4px 4px 0 0 var(--card), 6px 6px 0 0 var(--ink), 10px 10px 0 0 var(--card), 12px 12px 0 0 var(--ink); }
+.notice h3 { font: 600 24px/1.15 var(--sign); }
+.notice p { margin-top: 2px; }
+.notice.plain { border: 0; box-shadow: inset 0 0 0 1.5px var(--box); }
+.notice h3 svg.i { width: 19px; height: 19px; margin-right: 6px; vertical-align: -2px; stroke-width: 2.2; }
+
+/* the drawer */
+#scrim, #dim { position: fixed; inset: 0; z-index: 20; background: #000; opacity: .45; }
+#drawer { position: fixed; z-index: 21; inset: 48px 0 0 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 96px; background: var(--paper); border-radius: 12px 12px 0 0; box-shadow: 0 -1.5px 0 var(--plate); }
+.backline { display: inline-flex; align-items: center; min-height: 44px; margin: 0 0 4px -6px; padding-right: 8px; font-weight: 500; color: var(--muted); }
+.d-head { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: start; }
+.d-head.solo { grid-template-columns: minmax(0, 1fr); }
+.d-t { font: 600 30px/1.08 var(--sign); overflow-wrap: anywhere; }
+.meta { margin-top: 5px; color: var(--muted); }
+.thumb { display: grid; place-items: center; width: 100%; background: var(--doc); color: var(--doc-ink); border-radius: 3px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+.thumb svg { display: block; width: 100%; height: auto; }
+.fmt { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; background: var(--press); color: var(--ink); border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--box); font: 600 25px/1 var(--sign); }
+.d-card { margin-top: 16px; }
+.d-card h3 { font: 600 20px/1.2 var(--sign); color: var(--muted); }
+.big-s { margin-top: 2px; font: 600 27px/1.12 var(--sign); }
+.why { margin-top: 3px; }
+.menuwrap { position: relative; }
+.square { width: 46px; padding: 0; }
+.menu { position: absolute; z-index: 9; right: 0; top: calc(100% + 6px); width: max-content; min-width: 210px; max-width: min(300px, calc(100cqw - 32px)); padding: 4px; background: var(--plate); color: var(--chalk); border-radius: var(--r); }
+.menu.left { right: auto; left: 0; }
+.menu button { display: flex; align-items: center; width: 100%; min-height: 50px; padding: 8px 12px; font: 600 21px/1.15 var(--sign); border-radius: 3px; border-bottom: 1px solid var(--chalk-line); }
+.menu button:last-child { border-bottom: 0; }
+.menu button:hover { background: var(--socket); }
+input.pick { position: absolute; width: 1px; height: 1px; opacity: 0; }
+input.pick:focus-visible + .btn { outline: 2px solid var(--ink); outline-offset: 2px; }
+.drop #drawer { outline: 4px solid var(--seg); outline-offset: -8px; }
+.noimg { display: grid; place-items: center; gap: 4px; min-height: 150px; margin-top: 14px; padding: 14px; text-align: center; border: 2px dashed var(--box); border-radius: var(--r); color: var(--muted); }
+.noimg b { color: var(--ink); font-weight: 600; }
+.words { margin-top: 14px; font-size: 17px; line-height: 1.5; }
+
+/* all Pins on this device */
+.pg-h { font: 600 clamp(34px, 10cqw, 50px)/1.02 var(--sign); }
+.store { margin: 14px 0 0; padding: 14px; }
+.stack { display: flex; gap: 2px; height: 22px; margin: 10px 0 8px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.stack i { min-width: 3px; background: var(--seg); }
+.pin-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pin-row .t-title { font: 600 25px/1.1 var(--sign); }
+.pin-row .t-title small { font: 500 18px/1.1 var(--sign); color: var(--muted); }
+.pin-row .bar { grid-column: 1 / -1; margin: 6px 0 2px; }
+.pin-row.kid { margin-left: 14px; padding: 6px 0 6px 12px; border-left: 3px solid var(--line); }
+.pin-row.kid .t-title { font: 500 17px/1.3 var(--text); }
+.pins li:last-child .pin-row { border-bottom: 0; }
+.pins h2 { font: 600 23px/44px var(--sign); }
+.segs { display: flex; margin-top: 8px; border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--box); overflow: hidden; }
+.segs button { flex: 1; min-height: 46px; padding: 0 6px; text-align: center; font: 600 20px/1 var(--sign); border-right: 1.5px solid var(--box); }
+.segs button:last-child { border-right: 0; }
+.segs button[aria-pressed=true] { background: var(--plate); color: var(--chalk); }
+.segs button:focus-visible { outline-offset: -4px; }
+.line2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; }
+.pg-cols { display: grid; gap: 10px; margin-top: 10px; }
+.pg-cols > div { display: grid; gap: 10px; align-content: start; min-width: 0; }
+
+/* Conflict screens */
+.cmp main { padding-bottom: 24px; }
+.cmp-h { max-width: 760px; padding-bottom: 14px; }
+.cmp-h h1 { font: 600 32px/1.05 var(--sign); overflow-wrap: anywhere; }
+.cmp-h p { margin-top: 6px; }
+.dock.act { display: grid; gap: 8px; justify-items: stretch; padding-top: 10px; }
+.dock.act .ask { display: grid; place-items: center; min-height: 46px; font-weight: 600; text-align: center; }
+
+/* D: columns. Same facts on the same line, so the eye can run across */
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 8px; grid-template-rows: repeat(7, auto); max-width: calc(var(--n) * 300px); }
+.col { display: grid; grid-row: 1 / span 6; grid-template-rows: subgrid; align-content: start; width: 100%; padding: 0 0 10px; overflow: hidden; background: var(--card); border-radius: var(--r); box-shadow: inset 0 0 0 1.5px var(--box); cursor: pointer; text-align: center; }
+.col > span { padding: 0 4px; }
+.verdict { display: grid; place-items: center; min-height: 44px; border-bottom: 1.5px solid var(--box); font: 600 20px/1.05 var(--sign); }
+.col[aria-checked=true] { box-shadow: inset 0 0 0 3px var(--seg); }
+.col[aria-checked=true] .verdict { background: var(--plate); color: var(--chalk); border-bottom-color: var(--seg); }
+.col.goes .shot { opacity: .4; }
+.col .shot { display: grid; align-items: center; padding: 10px; }
+.col .who { padding-top: 2px; font: 600 21px/1.1 var(--sign); }
+.col .at { font: 600 21px/1.25 var(--sign); }
+.col .fact { font: 500 19px/1.3 var(--sign); }
+.same { color: var(--muted); }
+.col .cur { min-height: 24px; font: 500 18px/1.3 var(--sign); color: var(--muted); }
+.cols > .btn { grid-row: 7; margin-top: 8px; }
+.emptydoc { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border: 2px dashed var(--box); border-radius: 3px; font: 600 21px/1.1 var(--sign); }
+
+/* E: flip. One large preview in one place, so a change jumps when you switch */
+.flip { display: grid; gap: 12px; }
+.stagebox { display: grid; place-items: center; height: min(42dvh, 400px); padding: 10px; background: var(--press); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; touch-action: pan-y; }
+body.phone .stagebox { height: 340px; }
+.stagebox.low, body.phone .stagebox.low { height: auto; }
+.stagebox .thumb { width: auto; height: 100%; max-width: 100%; }
+.stagebox .thumb svg { width: auto; height: 100%; max-width: 100%; }
+.stagebox .thumb.wide { width: 100%; height: auto; }
+.stagebox .thumb.wide svg { width: 100%; height: auto; }
+.stagebox .fmt { width: 100%; max-width: 420px; aspect-ratio: 16 / 9; font-size: 60px; }
+.stagebox .emptydoc { width: auto; height: 100%; font-size: 30px; }
+.fsegs { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+.fsegs button { display: grid; align-content: center; justify-items: center; min-height: 58px; padding: 4px 2px; text-align: center; border-radius: var(--r); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--box); font: 600 20px/1.12 var(--sign); }
+.fsegs button span { font-weight: 500; color: var(--muted); }
+.fsegs button[aria-selected=true] { background: var(--plate); color: var(--chalk); box-shadow: none; }
+.fsegs button[aria-selected=true] span { color: var(--chalk-muted); }
+.fdl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fdl > div:last-child { border-bottom: 0; }
+.fdl dt { color: var(--muted); }
+.fdl dd { font-weight: 600; }
+.fdl dd span { font-weight: 400; }
+.f-act { display: none; }
+
+/* dialog and toast */
+#ask { position: fixed; z-index: 26; left: 0; right: 0; bottom: 0; max-height: 90%; overflow-y: auto; padding: 20px 16px max(16px, env(safe-area-inset-bottom, 0px)); background: var(--paper); border-radius: 12px 12px 0 0; box-shadow: 0 -1.5px 0 var(--plate); }
+#dim { z-index: 25; }
+#ask h2 { font: 600 28px/1.1 var(--sign); }
+#ask p { margin-top: 8px; font-size: 17px; }
+#ask .acts { flex-direction: column; margin-top: 16px; }
+#ask .btn { min-height: 52px; }
+#toast { position: fixed; z-index: 24; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; max-width: 520px; margin-inline: auto; padding: 6px 6px 6px 16px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-weight: 500; }
+#toast button { min-height: 44px; min-width: 64px; padding: 0 12px; font: 600 21px/1 var(--sign); text-align: center; text-decoration: underline; text-underline-offset: 4px; }
+#toast span { padding: 6px 10px 6px 0; }
+
+/* the prototype bar: deliberately not part of the design being judged */
+#bar { position: fixed; z-index: 30; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; width: max-content; max-width: calc(100vw - 16px); padding: 4px 8px; background: var(--proto); color: var(--proto-ink); border-radius: 10px; box-shadow: 0 4px 18px rgb(0 0 0 / .35); font: 500 16px/1 var(--text); }
+#bar button, #bar select { min-width: 44px; min-height: 44px; padding: 0 8px; text-align: center; border-radius: 6px; color: inherit; }
+#bar select { font: inherit; background: var(--proto); border: 1.5px solid var(--proto-on); min-height: 44px; }
+#bar button:hover { background: rgb(255 255 255 / .12); }
+#bar button[aria-pressed=true] { color: var(--proto); background: var(--proto-on); font-weight: 600; }
+#bar .name { min-width: 150px; font-weight: 600; text-align: center; white-space: nowrap; }
+#bar .grp { display: flex; align-items: center; gap: 1px; }
+#bar.tucked .grp:not(.keep) { display: none; }
+#bar.tucked { z-index: 19; left: auto; right: 6px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); transform: none; padding: 0; }
+#bar.tucked.high { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+
+@container app (max-width: 359px) {
+  .dock:not(.act) { gap: 0; padding-inline: 6px; }
+  .dock a { font-size: 16px; }
+  .b-head .code { font-size: 42px; }
+  .d-head { grid-template-columns: 62px minmax(0, 1fr); gap: 12px; }
+  .d-t { font-size: 27px; }
+  .cols { column-gap: 5px; }
+  .col .shot { padding: 7px; }
+  .col .who, .col .at { font-size: 19px; }
+  .off-n b { font-size: 40px; }
+}
+
+@container app (min-width: 900px) {
+  .app { display: grid; grid-template-columns: 248px minmax(0, 1fr); }
+  .dock { display: none; }
+  .rail { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100dvh; padding: 20px 16px; border-right: 1px solid var(--line); overflow-y: auto; }
+  .logo { font: 600 30px/1 var(--sign); padding: 2px 8px 0; }
+  .rail .add { width: 100%; height: 48px; font-size: 21px; }
+  .rail nav a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: var(--r); font-weight: 500; color: var(--muted); }
+  .rail a:hover { background: var(--press); }
+  .rail nav a[aria-current], .rail li a[aria-current] { color: var(--ink); font-weight: 600; background: var(--press); }
+  .rail h2 { font: 600 20px/1.3 var(--sign); color: var(--muted); padding: 0 8px 4px; }
+  .rail li a { display: block; padding: 5px 8px 6px; min-height: 44px; border-radius: var(--r); line-height: 1.2; }
+  .rail li b { display: block; font: 600 19px/1.1 var(--sign); }
+  .rail li span { font-weight: 400; color: var(--muted); }
+  .railpins { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-top: auto; padding: 0 8px; border-radius: var(--r); font-weight: 500; color: var(--muted); }
+  .railpins:hover, .railpins[aria-current] { background: var(--press); color: var(--ink); }
+  .railpins span { margin-left: auto; font: 600 19px/1 var(--sign); color: var(--ink); }
+
+  main { padding: 0 32px 96px; max-width: 1280px; width: 100%; }
+  .back { display: none; }
+  .back.always { display: inline-flex; }
+  .crumb { display: block; color: var(--muted); font-weight: 500; }
+  .top { min-height: 60px; }
+  .b-head .code { font-size: 60px; }
+  .b-head .nm { font-size: 22px; }
+  .strip { margin-inline: 0; padding-inline: 0; }
+  .ov { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .ov-col { gap: 12px; }
+  .p-wrap { grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+  .p-wrap .p-side, .p-wrap[data-ov=false] .p-side { display: grid; position: sticky; top: 16px; margin-top: 0; gap: 12px; }
+  .dev .long { display: inline; }
+  .pinbar .off { display: grid; grid-template-columns: minmax(230px, .8fr) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .pinbar .off-h, .pinbar .off > .bar, .pinbar .off > .wait { grid-column: 1 / -1; }
+  .pinbar .off-n { grid-row: 2; }
+  .pinbar .off-r { grid-row: 2; padding-top: 4px; }
+
+  #scrim { opacity: 0; }
+  #drawer { inset: 0 0 0 auto; width: 520px; padding: 16px 24px 96px; border-radius: 0; box-shadow: -1.5px 0 0 var(--plate), -12px 0 32px rgb(0 0 0 / .18); }
+  #ask { left: 50%; right: auto; bottom: auto; top: 50%; width: 480px; translate: -50% -50%; padding: 24px; border-radius: 10px; box-shadow: 0 0 0 1.5px var(--plate), 0 16px 48px rgb(0 0 0 / .3); }
+  #ask .acts { flex-direction: row; }
+  #ask .btn { flex: 1 1 auto; }
+  #toast { bottom: 76px; }
+
+  .pg-cols { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 12px; }
+  .cmp-h h1 { font-size: 44px; }
+  .cmp .dock.act { position: static; display: flex; justify-content: flex-start; align-items: center; margin: 0 32px 90px; padding: 14px 0 0; border-top: 0; }
+  .cmp .dock.act .ask { min-width: 220px; justify-items: start; }
+  .cmp > .rest { display: flex; flex-direction: column; min-width: 0; }
+  .cmp > .rest main { flex: none; }
+  .cols { column-gap: 14px; }
+  .col .shot { padding: 16px; }
+  .col .who, .col .at { font-size: 25px; }
+  .col .fact { font-size: 21px; }
+  .flip { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+  .flip .stagebox { height: min(62dvh, 600px); padding: 16px; }
+  .flip .stagebox.low { height: auto; }
+  .fsegs { grid-template-columns: 1fr; }
+  .fsegs button { grid-template-columns: 1fr auto; justify-items: start; min-height: 52px; padding: 4px 14px; }
+}
+.rest { display: contents; }
+
+@media (max-width: 700px) { .wide-only { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><path d="M8 2v4M16 2v4M3 10h18"/><rect x="3" y="4" width="18" height="18" rx="2"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+  <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+  <symbol id="alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="dots" viewBox="0 0 24 24"><path stroke-width="2.6" d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="iphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="pc" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="1.5"/><path d="M2 20h20"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V6M6 11.5l6-6 6 6"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="nonet" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-11.3-3.8M2 2l20 20"/></symbol>
+</defs></svg>
+
+<div id="frame">
+  <div id="stage"></div>
+  <div id="over"></div>
+  <div id="says" role="status"></div>
+  <div id="asks"></div>
+</div>
+<div id="bar" role="toolbar" aria-label="Prototype controls"></div>
+
+<script>
+(function () {
+  /* ---------- sample Subject, Thursday 5 November, week 7 of B261, 14:20 ---------- */
+  var N = {}, ORDER = [];
+  function add(id, o) { o.id = id; N[id] = o; ORDER.push(id); return o; }
+  function build() {
+    N = {}; ORDER = [];
+    add('ag1', { lvl: 'Subject', title: 'BI-AG1' });
+    add('p1', { lvl: 'Project', title: 'Graph visualiser', up: 'ag1' });
+    var day = ['22 Sep', '29 Sep', '6 Oct', '13 Oct', '20 Oct', '27 Oct', '3 Nov'], late = '22 Sep';
+    var topic = ['Graphs', 'Trees', 'Spanning trees', 'Shortest paths', 'Heaps', 'Binary search trees', 'Hashing', 'Sorting', 'Recursion', 'Divide and conquer', 'Dynamic programming', 'Flows', 'Review'];
+    var F = function (id, title, mb, when, o) { return add(id, Object.assign({ lvl: 'Resource', k: 'file', up: 'ag1', title: title, mb: mb, when: when }, o)); };
+    F('pptx', 'Graph colouring, guest lecture.pptx', 8.2, '4 Nov', { pages: 24, unit: 'slides', thumb: 'slide' });
+    F('tut7', 'Tutorial 7.pdf', .6, '4 Nov', { pages: 3 });
+    F('lec7', 'Lecture 7, Hashing.pdf', 4.4, '3 Nov', { pages: 41 });
+    F('rec6', 'Lecture 6 recording.mp4', 198, '2 Nov', { len: '1 h 28 min' });
+    F('h3', 'Homework 3, spanning trees.pdf', 2.4, '30 Oct', { pages: 4, thumb: 'hw' });
+    var rec = [0, 214, 187, 231, 204, 196];
+    for (var i = 6; i >= 1; i--) {
+      if (i < 6) F('rec' + i, 'Lecture ' + i + ' recording.mp4', rec[i], day[i], { len: '1 h ' + (21 + i) + ' min' });
+      F('tut' + i, 'Tutorial ' + i + '.pdf', .4 + i / 10, day[i - 1], { pages: 2 + i % 2 });
+      F('lec' + i, 'Lecture ' + i + ', ' + topic[i - 1] + '.pdf', 2.6 + i * .3, day[i - 1], { pages: 30 + i * 2 });
+    }
+    F('h2', 'Homework 2, trees.pdf', .9, '16 Oct', { pages: 3, thumb: 'hw' });
+    F('h1', 'Homework 1, degrees.pdf', .7, '2 Oct', { pages: 2, thumb: 'hw' });
+    F('h4', 'Homework 4, shortest paths.pdf', .3, '3 Nov', { pages: 1, thumb: 'hw' });
+    F('ex1', 'Exam 2024, with answers.pdf', 1.1, late, { pages: 3, thumb: 'hw' });
+    F('ex2', 'Exam 2025.pdf', .8, late, { pages: 2, thumb: 'hw' });
+    F('book', 'Mareš, Valla: Průvodce labyrintem algoritmů.pdf', 38, late, { pages: 526 });
+    for (i = 8; i <= 13; i++) { F('lec' + i, 'Lecture ' + i + ', ' + topic[i - 1] + '.pdf', 2.2 + i * .1, late, { pages: 28 + i }); F('tut' + i, 'Tutorial ' + i + '.pdf', .5, late, { pages: 2 }); }
+    F('snap', 'Course pages', 1.1, late, { k: 'link', host: 'courses.fit.cvut.cz', snap: '22 Sep' });
+    add('yt', { lvl: 'Resource', k: 'link', up: 'ag1', title: 'Dijkstra, step by step', host: 'youtube.com', when: '27 Oct', never: 'This video stays on YouTube. Chronos keeps the link only, so there is nothing to pin.' });
+    add('moodle', { lvl: 'Resource', k: 'link', up: 'ag1', title: 'Moodle', host: 'moodle.fit.cvut.cz', when: late, never: 'Moodle needs a login, so Chronos has no snapshot of it. Pinning does not change that.' });
+    add('vis', { lvl: 'Resource', k: 'link', up: 'ag1', title: 'Graph traversal, animated', host: 'visualgo.net', when: '13 Oct', never: 'This page has no snapshot, so there is nothing to pin.' });
+    F('img', 'Photo in Note “Dijkstra by hand”', 1.8, '27 Oct', { k: 'img' });
+    F('p-data', 'City road network.zip', 96, '19 Oct', { up: 'p1' });
+    F('p-spec', 'Project brief.pdf', .8, '19 Oct', { up: 'p1', pages: 6 });
+    F('p-start', 'Starter code.zip', 4.2, '19 Oct', { up: 'p1' });
+  }
+  var OTHERS = [
+    { id: 'jp', name: 'Japanese', sub: 'Subject', n: 24, mb: 1610 },
+    { id: 'shell', name: 'Shell', sub: 'Project in BI-OSY', n: 5, mb: 212 },
+    { id: 'aima', name: 'Russell, Norvig: AIMA.pdf', sub: 'Resource in BI-ZUM', n: 1, mb: 92 },
+    { id: 'psi', name: 'BI-PSI', sub: 'Subject', n: 9, mb: 48 }
+  ];
+  var TASKS = [
+    { id: 't1', title: 'Hand in Homework 2', due: 'Overdue', on: 'Yesterday', src: 'From Moodle', over: 1 },
+    { id: 't2', title: 'Homework 3', due: 'Tomorrow', on: '23:59', src: 'From Moodle' },
+    { id: 't3', title: 'Tutorial 7, problems 1 to 4', due: 'Tuesday', on: '10 Nov', src: '' }
+  ];
+
+  /* ---------- state ---------- */
+  var PV = { a: 'Panel', b: 'Top bar', c: 'In the list', d: 'Columns', e: 'Flip' };
+  var STATES = [['none', 'Not pinned'], ['now', 'Downloading'], ['paused', 'Paused'], ['full', 'Device full'], ['big', 'Large file waits'], ['done', 'Done, one left out'], ['project', 'Only a Project'], ['offline', 'Offline, unsent edits'], ['conflict', 'Conflicts']];
+  var CASES = [['2', '2 contents', 'h3'], ['3', '3 contents', 'pptx'], ['del', 'Edit against delete', 'ex1']];
+  var TABS = [['overview', 'Overview'], ['tasks', 'Tasks'], ['events', 'Events'], ['resources', 'Resources'], ['notes', 'Notes'], ['projects', 'Projects']];
+  var S = { v: 'a', st: 'now', tab: 'overview', open: null, cmp: null, layout: 'd', phone: false, tucked: innerWidth < 700, menu: null, all: false, allTree: false, ticked: {}, hinted: false, hint: false };
+  var D;                      /* what is true on this device */
+  var toast = null, ask = null, opener = null, uid = 0;
+
+  function seed(st) {
+    build();
+    S.st = st; S.all = false; S.menu = null; S.hint = false; toast = null; ask = null;
+    D = { pins: {}, got: {}, net: st !== 'offline', paused: st === 'paused', free: st === 'full' ? 40 : 38400, askAt: 100, okd: {}, came: {}, unsent: {}, up: null, others: OTHERS.slice(), owed: 0 };
+    var heavy = leaves('ag1');
+    if (st !== 'none' && st !== 'project') D.pins.ag1 = 'pin';
+    if (st === 'project') D.pins.p1 = 'pin';
+    var miss = { now: ['rec6', 'h4', 'ex1'], paused: ['rec6', 'h4', 'ex1'], full: ['rec6', 'h4', 'ex1'], big: ['rec6'], offline: ['rec5', 'rec6'] }[st] || [];
+    heavy.forEach(function (n) { if (eff(n.id) && miss.indexOf(n.id) < 0) D.got[n.id] = n.mb; });
+    if (st === 'paused') D.got.rec6 = 64;
+    if (st === 'big') D.came.rec6 = 1;
+    if (st === 'done' || st === 'conflict') { D.pins.rec2 = 'skip'; delete D.got.rec2; }
+    if (st === 'offline') {
+      D.unsent.h3 = { at: '13:45', mb: 3.1, pages: 4 }; N.h3.moved = 1;
+      D.unsent.tut6 = { at: '13:20', mb: 1.2, pages: 2 };
+    }
+    if (st === 'conflict') { N.h3.fight = fightH3(); N.pptx.fight = [
+      { dev: 'Laptop', at: '14:00', day: 'Today', mb: 8.2, pages: 24, art: 'slide', cur: 1 },
+      { dev: 'iPhone', at: '13:45', day: 'Today', mb: 8.4, pages: 25, art: 'slide2' },
+      { dev: 'School PC', at: '19:20', day: 'Yesterday', mb: 5.9, pages: 24, art: null }];
+      N.ex1.fight = [{ dev: 'Laptop', at: '14:00', day: 'Today', gone: 1, cur: 1 }, { dev: 'iPhone', at: '13:45', day: 'Today', mb: 1.4, pages: 3, art: 'hwnotes' }]; }
+  }
+  function fightH3() {
+    var mine = { dev: isPhone() ? 'iPhone' : 'Laptop', at: '13:45', day: 'Today', mb: 3.1, pages: 4, art: 'hwnotes' };
+    return [{ dev: isPhone() ? 'Laptop' : 'School PC', at: '14:00', day: 'Today', mb: 2.6, pages: 5, art: 'hwdone', cur: 1 }, mine];
+  }
+
+  /* ---------- helpers ---------- */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var ic = function (n, c) { return '<svg class="i' + (c ? ' ' + c : '') + '" aria-hidden="true"><use href="#' + n + '"/></svg>'; };
+  var isPhone = function () { return S.phone || innerWidth < 700; };
+  var me = function () { return isPhone() ? 'this iPhone' : 'this PC'; };
+  var Me = function () { return isPhone() ? 'This iPhone' : 'This PC'; };
+  var devIc = function () { return ic(isPhone() ? 'iphone' : 'pc'); };
+  var who = function (d) { return d === (isPhone() ? 'iPhone' : 'Laptop') ? Me() : d; };
+  var at = function (d) { var w = who(d); return w.indexOf('This') === 0 ? lower(w) : 'the ' + (w === 'Laptop' ? 'laptop' : w === 'School PC' ? 'school PC' : w); };
+  var fmt = function (mb) { return mb >= 1000 ? (mb / 1000).toFixed(1) + ' GB' : mb >= 10 ? Math.round(mb) + ' MB' : mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round(mb * 1000)) + ' KB'; };
+  var ext = function (r) { var m = /\.([a-z0-9]+)$/i.exec(r.title); return m ? m[1].toUpperCase() : ''; };
+  var shown = function (r) { return ['PDF', 'MP4', 'PNG', 'JPG'].indexOf(ext(r)) >= 0; };
+  var app = function (r) { return ext(r) === 'PPTX' ? 'PowerPoint' : 'its own program'; };
+  var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+
+  /* ---------- Pins: the nearest choice wins ---------- */
+  function eff(id) { for (var n = N[id]; n; n = N[n.up]) if (D.pins[n.id]) return D.pins[n.id] === 'pin'; return false; }
+  function nearest(id) { for (var n = N[id]; n; n = N[n.up]) if (D.pins[n.id]) return n; return null; }
+  function under(id, a) { for (var n = N[id]; n; n = N[n.up]) if (n.id === a) return true; return false; }
+  function pinnedAbove(id) { for (var n = N[N[id].up]; n; n = N[n.up]) if (D.pins[n.id] === 'pin') return n; return null; }
+  function leaves(id) { return ORDER.map(function (k) { return N[k]; }).filter(function (n) { return n.mb && under(n.id, id); }); }
+  function has(n) { return D.got[n.id] >= n.mb; }
+  function waits(n) { return eff(n.id) && !has(n) && D.came[n.id] && n.mb > D.askAt && !D.okd[n.id]; }
+  function next() { return leaves('ag1').filter(function (n) { return eff(n.id) && !has(n) && !waits(n); })[0]; }
+  function isFull() { var n = next(); return !!n && D.free < n.mb - (D.got[n.id] || 0); }
+  function sum(id) {
+    var all = leaves(id), cov = all.filter(function (n) { return eff(n.id); }), r = { all: all.length, allMb: 0, n: cov.length, done: 0, mb: 0, tot: 0, wait: [], out: [] };
+    all.forEach(function (n) { r.allMb += n.mb; if (!eff(n.id) && eff(id)) r.out.push(n); });
+    cov.forEach(function (n) { r.tot += n.mb; r.mb += Math.min(n.mb, D.got[n.id] || 0); if (has(n)) r.done++; if (waits(n)) r.wait.push(n); });
+    var cur = next(); r.cur = cur && under(cur.id, id) ? cur : null;
+    r.left = r.n - r.done;
+    return r;
+  }
+  function used() { return leaves('ag1').reduce(function (a, n) { return a + (D.got[n.id] || 0); }, 0) + D.others.reduce(function (a, o) { return a + o.mb; }, 0); }
+
+  /* one word for the state of one Resource on this device */
+  function state(n) {
+    if (n.never) return ['never', 'Not offline'];
+    if (has(n)) return eff(n.id) ? ['here', 'On ' + me()] : ['leaving', D.unsent[n.id] ? 'Stays until your edit is sent' : 'Goes when you are online'];
+    if (!eff(n.id)) return pinnedAbove(n.id) ? ['out', 'Left out, not downloaded'] : ['none', 'Not downloaded'];
+    if (waits(n)) return ['wait', 'Waits for your OK'];
+    if (!D.net) return ['queue', 'Not downloaded yet'];
+    if (D.paused) return ['queue', 'Paused'];
+    if (isFull()) return ['queue', 'No room yet'];
+    if (next() === n) return ['get', Math.floor(100 * (D.got[n.id] || 0) / n.mb) + ' % downloaded'];
+    return ['queue', 'Up next'];
+  }
+
+  /* ---------- drawn previews. Documents, so they stay paper in both themes ---------- */
+  function art(k) {
+    var ink = 'var(--doc-ink)', g = 'var(--doc-grey)';
+    var bar = function (x, y, w, h, c) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (h || 3) + '" fill="' + (c || g) + '"/>'; };
+    var P = [[30, 62], [58, 48], [90, 58], [40, 92], [72, 84], [98, 98]], E = [[0, 1], [1, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5], [2, 5]], T = [0, 1, 2, 3, 6];
+    var graph = function (tree, dx, dy, s) {
+      return '<g transform="translate(' + dx + ' ' + dy + ') scale(' + s + ')">' + E.map(function (e, i) { var on = tree && T.indexOf(i) >= 0; return '<path d="M' + P[e[0]] + 'L' + P[e[1]] + '" stroke="' + (on ? ink : g) + '" stroke-width="' + (on ? 3.4 : 1.4) + '"/>'; }).join('')
+        + P.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="5" fill="#fff" stroke="' + ink + '" stroke-width="1.8"/>'; }).join('') + '</g>';
+    };
+    var scrawl = '<g fill="none" stroke="' + ink + '" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="72" cy="83" rx="15" ry="11" transform="rotate(-8 72 83)"/><path d="M87 78c8-6 9-20 13-30M96 52l4-5 3 6"/><path d="M84 32c2-4 4-4 4 0s2 3 4-1 4-2 4 1 3 2 5-2"/><path d="M84 39c3-3 5-2 5 1s3 2 5-1 4 0 7-1"/><path d="M12 121c4-5 6-5 6 0s3 3 6-2 5-3 5 1 4 3 7-2 4-2 5 1 5 1 9-2 5-1 7 1M12 131c3-4 6-3 6 0s4 2 6-2 5-1 6 1 5 1 9-2M12 141c4-4 6-4 7 0s3 1 6-2 6-1 8 1 4 0 8-2 5 0 9 0"/></g>';
+    if (k === 'slide' || k === 'slide2') {
+      var second = k === 'slide2';
+      return '<span class="thumb wide"><svg viewBox="0 0 160 90" aria-hidden="true">' + bar(10, 10, second ? 86 : 74, 7, ink) + bar(10, 24, 50) + bar(10, 31, 42) + (second ? bar(10, 38, 48) + bar(10, 45, 30) : '') + graph(second, 70, -8, .85)
+        + '<text x="10" y="80" font-size="8" fill="' + ink + '" font-family="Barlow, sans-serif">' + (second ? '3 colours are enough' : 'How many colours?') + '</text></svg></span>';
+    }
+    var hw = /^hw/.test(k || '');
+    return '<span class="thumb"><svg viewBox="0 0 120 160" aria-hidden="true">' + bar(12, 12, hw ? 58 : 70, 6, ink) + bar(12, 23, 34)
+      + (hw ? graph(k === 'hwdone', 0, -6, 1) : bar(12, 36, 96) + bar(12, 43, 90) + bar(12, 50, 94) + bar(12, 57, 60) + '<rect x="12" y="68" width="96" height="34" fill="none" stroke="' + g + '" stroke-width="1.4"/><path d="M16 96l18-14 16 6 20-14 34 8" fill="none" stroke="' + ink + '" stroke-width="1.8"/>')
+      + (k === 'hwnotes' ? scrawl : k === 'hwdone' ? bar(12, 110, 40, 4, ink) + bar(12, 119, 96, 2.6, ink) + bar(12, 125, 90, 2.6, ink) + bar(12, 131, 94, 2.6, ink) + bar(12, 137, 86, 2.6, ink) + bar(12, 143, 52, 2.6, ink) : bar(12, 112, 96) + bar(12, 119, 88) + bar(12, 126, 94) + bar(12, 133, 54)) + '</svg></span>';
+  }
+  var label = function (r) { return '<span class="fmt">' + ext(r) + '</span>'; };
+  var preview = function (r) { return r.thumb ? art(r.thumb) : ext(r) === 'PDF' ? art('page') : label(r); };
+
+  /* ---------- rows ---------- */
+  function pile(n) { return '<span class="pile n' + Math.min(3, n) + '">Conflict</span>'; }
+  function resRow(r) {
+    var s = state(r), size = r.k === 'link' ? r.host : fmt(r.mb), un = D.unsent[r.id], quiet = S.v === 'b';
+    var icon = r.k === 'link' ? 'link' : 'file', cut = !D.net && r.mb && !has(r) || (!D.net && r.never);
+    if (r.fight) {
+      var del = r.fight.some(function (c) { return c.gone; });
+      return '<li><div class="rowline"><button class="res" type="button" data-open="' + r.id + '">' + ic('sheets') + '<span><span class="t-title">' + r.title + '</span><span class="t-sub"><b>' + (del ? 'Edited and deleted' : 'Changed in ' + r.fight.length + ' places') + '</b></span></span>' + pile(r.fight.length) + '</button></div></li>';
+    }
+    var word;
+    if (un) word = '<b>' + (D.up === r.id ? 'Sending your edit' : 'Your ' + un.at + ' edit is not sent') + '</b>';
+    else if (s[0] === 'wait') word = size + ', <b>waits for your OK</b>';
+    else if (S.v === 'c') word = size + (r.never ? ', not offline' : s[0] === 'here' ? '' : ', ' + lower(s[1]));
+    else if (quiet) word = size + (s[0] === 'here' ? '' : ', ' + lower(s[1]));
+    else word = size + ', ' + lower(s[1]);
+    if (S.v === 'c') word += ', ' + r.when;
+    return '<li><div class="rowline"><button class="res' + (cut ? ' gone' : '') + '" type="button" data-open="' + r.id + '"' + (S.v === 'c' ? ' style="grid-template-columns:30px minmax(0,1fr)"' : '') + '>' + ic(icon) + '<span><span class="t-title">' + r.title + '</span><span class="t-sub">' + word + '</span></span>'
+      + (S.v === 'c' ? '' : '<span class="when">' + r.when + '</span>') + '</button>' + (S.v === 'c' ? mark(r) : '') + '</div></li>';
+  }
+  var lower = function (w) { return w.charAt(0).toLowerCase() + w.slice(1); };
+  function mark(n) {
+    if (n.never) return '<span class="nomark" aria-hidden="true">–</span>';
+    var isRes = n.lvl === 'Resource', x = isRes ? null : sum(n.id), on = eff(n.id);
+    var frac = isRes ? (D.got[n.id] || 0) / n.mb : x.tot ? x.mb / x.tot : 0;
+    var cls = frac >= 1 && on ? 'here' : on ? 'part' : pinnedAbove(n.id) ? 'out' : 'none';
+    return '<button class="mark ' + cls + '" type="button" data-act="toggle" data-id="' + n.id + '" aria-label="' + (on ? 'Leave ' : 'Pin ') + esc(n.title) + (on ? ' out on ' : ' to ') + me() + '" aria-pressed="' + on + '"><span>'
+      + (cls === 'part' ? '<i style="transform:scaleY(' + frac.toFixed(3) + ')"></i>' : '') + (cls === 'none' || cls === 'part' ? ic('down') : devIc()) + '</span></button>';
+  }
+  function taskRow(t) {
+    return '<li><div class="task"><label class="tick-box"><input type="checkbox" data-tick="' + t.id + '" aria-label="' + t.title + '"' + (S.ticked[t.id] ? ' checked' : '') + '><b><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></b></label><span><span class="t-title">' + t.title + '</span>' + (t.src ? '<span class="t-sub">' + t.src + '</span>' : '') + '</span>'
+      + (t.over ? '<span class="due l0"><span class="flag">' + ic('alert') + t.due + '</span><small>' + t.on + '</small></span>' : '<span class="due">' + t.due + '<small>' + t.on + '</small></span>') + '</div></li>';
+  }
+  var evs = function (n) {
+    return '<ul>' + [['Fri', '09:15', 'T9:343', 'Tutorial', 'Every Friday, until 10:45'], ['Tue', '14:30', 'TH:A-1333', 'Lecture', 'Every Tuesday, until 16:00']].slice(0, n).map(function (e) {
+      return '<li><div class="ev"><time><b>' + e[0] + '</b>' + e[1] + '</time><div><span class="room">' + e[2] + '</span> <span class="kind">' + e[3] + '</span><span class="t-sub">' + e[4] + '</span></div></div></li>';
+    }).join('') + '</ul><div class="slab"><time><b>24 Nov</b>14:30</time><span class="room">T9:155</span><span><span class="kind">Midterm test</span><span class="t-sub">Tue, in 19 days</span></span></div>';
+  };
+  var NOTES = [['n1', 'Dijkstra by hand', '27 Oct', 'With a photo of the board'], ['n2', 'Hashing, first questions', '3 Nov', 'When does chaining beat probing?']];
+  var noteRow = function (n) { return '<li><div class="rowline"><button class="res" type="button" data-open="' + n[0] + '">' + ic('note') + '<span><span class="t-title">' + n[1] + '</span><span class="t-sub">' + n[3] + '</span></span><span class="when">' + n[2] + '</span></button></div></li>'; };
+  function projRow() {
+    var m = '', x = sum('p1'), w;
+    for (var i = 0; i < 6; i++) m += '<i' + (i < 2 ? ' class="on"' : '') + '></i>';
+    w = eff('p1') ? (x.done + '/' + x.n + ' on ' + me()) : pinnedAbove('p1') ? 'Left out on ' + me() : 'Not downloaded';
+    if (S.v === 'b' && eff('p1') && eff('ag1') && !x.left) w = '';
+    return '<li><div class="rowline"><button class="proj" type="button" data-open="p1"><span class="t-title">Graph visualiser</span><span class="meter" aria-hidden="true">' + m + '</span><span class="t-sub">2 of 6 Tasks done. Next: BFS view, Fri 20 Nov' + (w ? '<br>' + (D.pins.p1 === 'pin' ? '<b>Pinned.</b> ' : '') + w : '') + '</span></button>' + (S.v === 'c' ? mark(N.p1) : '') + '</div></li>';
+  }
+
+  /* ---------- the offline block for a Subject or a Project ---------- */
+  function sw(id, on) { return '<button class="sw" type="button" role="switch" aria-checked="' + on + '" data-act="toggle" data-id="' + id + '" aria-label="' + esc(N[id].title) + ' on ' + me() + '"><i></i></button>'; }
+  function barOf(x, still) { return '<div class="bar' + (still ? ' still' : '') + '" role="progressbar" aria-label="Downloaded" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(100 * x.mb / (x.tot || 1)) + '"><i style="transform:scaleX(' + (x.mb / (x.tot || 1)).toFixed(4) + ')"></i></div>'; }
+  function waitBox(n) {
+    return '<div class="wait"><p class="off-s"><b>' + n.title + ' is ' + fmt(n.mb) + '.</b> It arrived by itself, so it waits for your OK.</p><div class="acts"><button class="btn" type="button" data-act="ok" data-id="' + n.id + '">Download ' + fmt(n.mb) + '</button><button class="btn quiet" type="button" data-act="toggle" data-id="' + n.id + '">Leave out</button></div></div>';
+  }
+  function block(id, o) {
+    o = o || {};
+    var x = sum(id), on = eff(id), n = N[id], above = pinnedAbove(id), own = D.pins[id];
+    var h = '<div class="off-h' + (o.sw ? ' sw-on' : '') + '"><h2>' + (o.sw ? n.title + ' on ' + me() : 'On ' + me()) + '</h2>' + (o.sw ? sw(id, on) : '') + '</div>';
+    var acts = [], say = [];
+    if (!on) {
+      say.push(['', above ? 'Left out here, although ' + above.title + ' is pinned.' : (id === 'ag1' ? 'Pin it to study without a connection. New Resources download by themselves.' : 'Pin it to keep its files here without the rest of ' + N[n.up].title + '.')]);
+      if (isPhone() && D.free < x.allMb) say.push(['', '<b>Only ' + fmt(D.free) + ' is free.</b> Downloading stops when ' + me() + ' is full.']);
+      if (id === 'ag1' && eff('p1')) { var p = sum('p1'); say.push(['', '<b>Graph visualiser has its own Pin:</b> ' + p.done + '/' + p.n + ', ' + fmt(p.mb) + '.']); }
+      if (!o.sw) acts.push('<button class="btn" type="button" data-act="pin" data-id="' + id + '">' + ic('pin') + (above ? 'Follow ' + above.title + ' again' : 'Pin to ' + me()) + '</button>');
+      say.push(['soft', 'Only ' + me() + ' changes' + (isPhone() ? '. ' + fmt(D.free) + ' free.' : '. Other devices have their own Pins.')]);
+      return '<section class="off">' + h + '<p class="off-n"><b>' + fmt(x.allMb) + '</b><span>in ' + plural(x.all, 'file') + '</span></p><div class="off-r">' + say.map(line).join('') + (acts.length ? '<div class="acts">' + acts.join('') + '</div>' : '') + '</div></section>';
+    }
+    var still = !D.net || D.paused || isFull(), full = isFull() && D.net && !D.paused;
+    if (!x.left) say.push(['', '<b>Everything opens without a connection.</b>']);
+    else if (!D.net) say.push(['', '<b>Offline.</b> ' + plural(x.left, 'file') + ' will download when you are back online.']);
+    else if (D.paused) say.push(['', '<b>Paused.</b> ' + plural(x.left, 'file') + ', ' + fmt(x.tot - x.mb) + ' to go.']);
+    else if (full) say.push(['', '<b>' + Me() + ' is full.</b> ' + plural(x.left, 'file') + ', ' + fmt(x.tot - x.mb) + ' to go. Remove a Pin to make room.']);
+    else if (x.cur) say.push(['', x.cur.title + ', ' + fmt(D.got[x.cur.id] || 0) + ' of ' + fmt(x.cur.mb) + (isPhone() ? '. <b>Keep Chronos open.</b>' : '')]);
+    if (above) say.push(['soft', 'Pinned with ' + above.title + '.']);
+    if (x.out.length) say.push(['soft', plural(x.out.length, 'file') + ' left out, ' + fmt(x.out.reduce(function (a, n) { return a + n.mb; }, 0)) + '.']);
+    if (full) acts.push('<button class="btn" type="button" data-act="pins">See all Pins</button>');
+    else if (x.left > x.wait.length && D.net) acts.push('<button class="btn' + (D.paused ? '' : ' quiet') + '" type="button" data-act="pause">' + (D.paused ? 'Resume' : 'Pause') + '</button>');
+    if (!o.sw) acts.push('<button class="btn quiet" type="button" data-act="toggle" data-id="' + id + '">' + (above ? 'Leave out on ' + me() : 'Remove Pin') + '</button>');
+    return '<section class="off">' + h + '<p class="off-n"><b>' + x.done + '/' + x.n + '</b><span>downloaded</span><em>' + fmt(x.mb) + '</em></p>' + barOf(x, still && x.left)
+      + '<div class="off-r">' + say.map(line).join('') + (acts.length ? '<div class="acts">' + acts.join('') + '</div>' : '') + '</div>' + x.wait.map(waitBox).join('') + '</section>';
+  }
+  var line = function (s) { return '<p class="off-s ' + s[0] + '">' + s[1] + '</p>'; };
+  var allPins = function () { return '<button class="textlink" type="button" data-act="pins">All Pins on ' + me() + '</button>'; };
+
+  /* ---------- Subject page ---------- */
+  function shell(inner, foot, cls) {
+    var subs = [['BI-AG1', 'Algoritmy a grafy 1'], ['BI-OSY', 'Operační systémy'], ['BI-PSI', 'Počítačové sítě'], ['BI-SP1', 'Softwarový projekt 1'], ['BI-ZUM', 'Základy umělé inteligence']];
+    var nav = [['clock', 'Today'], ['calendar', 'Calendar'], ['book', 'Subjects'], ['file', 'Notes']].map(function (n) { return '<a href="#" data-x' + (n[1] === 'Subjects' && S.tab !== 'pins' ? ' aria-current="page"' : '') + '>' + ic(n[0]) + n[1] + '</a>'; }).join('');
+    return '<div class="app ' + (cls || '') + '"><aside class="rail"><div class="logo">Chronos</div><button class="add" type="button" data-x>' + ic('plus') + 'Add</button><nav aria-label="Main">' + nav + '</nav><div><h2>Semester B261</h2><ul>'
+      + subs.map(function (s) { return '<li><a href="#" data-x' + (s[0] === 'BI-AG1' && S.tab !== 'pins' ? ' aria-current="page"' : '') + '><b>' + s[0] + '</b><span>' + s[1] + '</span></a></li>'; }).join('') + '</ul></div>'
+      + '<button class="railpins" type="button" data-act="pins"' + (S.tab === 'pins' ? ' aria-current="page"' : '') + '>' + devIc() + 'Pins on ' + me() + '<span>' + fmt(used()) + '</span></button></aside>'
+      + '<div class="rest"><main>' + inner + '</main>' + (foot || '<nav class="dock" aria-label="Main">' + nav + '<button class="add" type="button" data-x>' + ic('plus') + 'Add</button></nav>') + '</div></div>';
+  }
+  function devBtn() {
+    var x = sum('ag1'), on = eff('ag1') || x.n, w, l;
+    if (!on) w = 'Pin';
+    else if (x.wait.length) w = x.wait.length + ' waiting';
+    else w = (!D.net ? 'Offline ' : D.paused && x.left ? 'Paused ' : isFull() ? 'Full ' : '') + x.done + '/' + x.n;
+    l = !on ? ' to ' + me() : '';
+    return '<button class="dev' + (!D.net || D.paused || isFull() ? ' still' : '') + '" type="button" data-open="sheet" aria-label="' + w + (on ? ' on ' : ' to ') + me() + '">' + devIc() + (on ? '<span class="long">' + Me() + '</span>' : '') + '<span>' + w + (l ? '<span class="long">' + l + '</span>' : '') + '</span>' + (on && x.left ? '<i style="transform:scaleX(' + (x.mb / x.tot).toFixed(3) + ')"></i>' : '') + '</button>';
+  }
+  function top(back) {
+    return '<div class="top">' + (back || '<a class="back" href="#" data-x>' + ic('left') + 'Subjects</a><span class="crumb">Subjects / B261</span>')
+      + (S.v === 'b' && !S.cmp && S.tab !== 'pins' ? devBtn() : D.net ? '' : '<span class="nonet">' + ic('nonet') + 'Offline</span>')
+      + (back ? '' : '<div class="menuwrap"><button class="more" type="button" data-act="menu" data-id="more" aria-label="More" aria-expanded="' + (S.menu === 'more') + '">' + ic('dots') + '</button>' + (S.menu === 'more' ? '<div class="menu"><button type="button" data-act="pins">All Pins on ' + me() + '</button></div>' : '') + '</div>') + '</div>';
+  }
+  var direct = function () { return ORDER.map(function (k) { return N[k]; }).filter(function (n) { return n.lvl === 'Resource' && n.up === 'ag1' && n.k !== 'img'; }); };
+  var needy = function (n) { return n.fight ? 3 : D.unsent[n.id] ? 2 : waits(n) && S.v !== 'c' ? 1 : 0; };
+  function ovH(k, l, n) { return '<button class="ov-h" type="button" data-tabto="' + k + '">' + l + ' <span>' + n + '</span>' + ic('left') + '</button>'; }
+  var openTasks = function () { return TASKS.filter(function (t) { return !S.ticked[t.id]; }); };
+  function overview() {
+    var res = direct().sort(function (a, b) { return needy(b) - needy(a); }), x = sum('ag1'), few = Math.max(2, res.filter(needy).length);
+    var foot = S.v === 'c' ? '<button class="foot" type="button" data-tabto="resources"><span>' + (x.n ? x.done + '/' + x.n + ' on ' + me() + ', ' + fmt(x.mb) : 'Nothing pinned to ' + me()) + '</span>' + ic('left') + '</button>' : '';
+    return '<div class="ov"><div class="ov-col"><section class="card">' + ovH('tasks', 'Tasks', openTasks().length) + '<ul>' + TASKS.map(taskRow).join('') + '</ul></section>'
+      + '<section class="card">' + ovH('events', 'Events', 3) + evs(1) + '</section></div><div class="ov-col">'
+      + '<section class="card">' + ovH('resources', 'Resources', direct().length) + '<ul>' + res.slice(0, few).map(resRow).join('') + '</ul>' + foot + '</section>'
+      + '<section class="card">' + ovH('notes', 'Notes', 2) + '<ul>' + noteRow(NOTES[1]) + '</ul></section>'
+      + '<section class="card">' + ovH('projects', 'Projects', 1) + '<ul>' + projRow() + '</ul></section></div></div>';
+  }
+  function lists() {
+    var k = S.tab;
+    if (k === 'tasks') return '<ul>' + TASKS.map(taskRow).join('') + '</ul>';
+    if (k === 'events') return evs(2);
+    if (k === 'notes') return '<ul>' + NOTES.slice().reverse().map(noteRow).join('') + '</ul>';
+    if (k === 'projects') return '<ul>' + projRow() + '</ul>';
+    var all = direct(), need = all.filter(needy).sort(function (a, b) { return needy(b) - needy(a); }), files = all.filter(function (n) { return n.k === 'file' && !needy(n); }), out = files.filter(function (n) { return D.pins[n.id]; });
+    var vis = S.all ? files : files.filter(function (n, i) { return i < 8 || out.indexOf(n) >= 0; });
+    return (S.v === 'c' ? '<div class="pinbar card" style="padding:0">' + block('ag1', { sw: 1 }) + '</div>' : '')
+      + (need.length ? '<div class="sub-h">Needs you</div><ul>' + need.map(resRow).join('') + '</ul>' : '')
+      + '<div class="sub-h">Files</div><ul>' + vis.map(resRow).join('') + '</ul>' + (S.all ? '' : '<button class="showall" type="button" data-act="all">Show all ' + files.length + ' files</button>')
+      + '<div class="sub-h">Links</div><ul>' + all.filter(function (n) { return n.k === 'link'; }).map(resRow).join('') + '</ul>' + (S.v === 'c' ? allPins() : '');
+  }
+  function strip() {
+    var cnt = { tasks: openTasks().length, events: 3, resources: direct().length, notes: 2, projects: 1 };
+    return '<div class="strip" role="tablist" aria-label="Inside BI-AG1">' + TABS.map(function (t) {
+      var w = t[0] === 'tasks' && !S.ticked.t1 ? ic('alert', 'warn') : t[0] === 'resources' && direct().some(function (n) { return n.fight; }) ? ic('sheets', 'two') : '';
+      return '<button type="button" role="tab" data-tabto="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + w + t[1] + (cnt[t[0]] ? ' <span>' + cnt[t[0]] + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function subject() {
+    var c = ''; for (var w = 1; w <= 13; w++) c += '<i class="' + (w < 7 ? 'past' : w === 7 ? 'here' : w === 10 ? 'rare' : '') + '"></i>';
+    return top() + '<header class="b-head"><h1><span class="code">BI-AG1</span><span class="nm">Algoritmy a grafy 1</span></h1><div class="status">Next: Tutorial in T9:343, tomorrow 9:15</div></header>'
+      + '<div class="p-wrap" data-ov="' + (S.tab === 'overview') + '"><div class="p-main">' + strip() + '<div class="body">' + (S.tab === 'overview' ? overview() : lists()) + '</div></div><aside class="p-side">'
+      + (S.v === 'a' ? '<div class="card" style="padding:0 0 4px">' + block('ag1') + '<div style="padding:0 14px;margin-top:-8px">' + allPins() + '</div></div>' : '')
+      + '<div class="card facts"><section><h2>About</h2><p class="about">Credit needs 4 homeworks and the midterm.</p></section><section><h2>Links</h2><div class="qk"><button type="button" data-open="moodle">' + ic('link') + 'Moodle</button><button type="button" data-open="snap">' + ic('link') + 'Course pages</button></div></section>'
+      + '<section><h2>Semester</h2><div class="sem-bar">' + c + '<i class="rare"></i></div><div class="sem-cap"><b>Week 7 of 13</b><span>Midterm in 19 days</span></div></section></div></aside></div>';
+  }
+
+  /* ---------- drawers ---------- */
+  function resBlock(r) {
+    var s = state(r), n = nearest(r.id), above = pinnedAbove(r.id), own = D.pins[r.id], on = eff(r.id), big, why, b;
+    if (r.never) return '<section class="card off d-card"><h2>On ' + me() + '</h2><p class="big-s">Not offline</p><p class="why">' + r.never + '</p></section>';
+    big = s[0] === 'here' ? 'Downloaded' : s[0] === 'none' ? 'Not downloaded' : s[0] === 'out' ? 'Left out' : s[1];
+    why = s[0] === 'leaving' ? 'No Pin covers it any more.' : on ? (own ? 'Pinned on its own.' : 'Pinned with ' + n.title + '.') : above ? (own ? 'Your choice here wins over the Pin on ' + above.title + '.' : 'Its Project is left out, and ' + above.title + ' is pinned.') : 'No Pin covers it. It opens only with a connection.';
+    if (s[0] === 'queue' && !D.net) why += ' It comes when you are back online.';
+    if (S.v === 'b') b = '<div class="rowline" style="border:0;margin-top:2px"><span><span class="big-s" style="margin:0">' + big + '</span></span>' + sw(r.id, on) + '</div><p class="why" style="margin-top:0">' + why + '</p>';
+    else b = '<p class="big-s">' + big + '</p><p class="why">' + why + '</p>';
+    var acts = '';
+    if (waits(r)) acts = '<button class="btn" type="button" data-act="ok" data-id="' + r.id + '">Download ' + fmt(r.mb) + '</button>';
+    if (S.v !== 'b') acts += '<button class="btn quiet" type="button" data-act="toggle" data-id="' + r.id + '">' + (on ? (!above ? 'Remove Pin' : 'Leave out on ' + me()) : ic('pin') + (above && own ? 'Follow ' + (nearest(N[r.id].up) || above).title + ' again' : 'Pin to ' + me()) + ', ' + fmt(r.mb)) + '</button>';
+    return '<section class="card off d-card"><h2>On ' + me() + '</h2>' + b + (s[0] === 'get' ? barOf({ mb: D.got[r.id] || 0, tot: r.mb }) : '') + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</section>';
+  }
+  function resource(r) {
+    var link = r.k === 'link', has1 = has(r), un = D.unsent[r.id], native = !link && !shown(r), can = D.net || (r.mb && has1);
+    var meta = link ? r.host + (r.snap ? ', snapshot from ' + r.snap + ', ' + fmt(r.mb) : '') : fmt(un ? un.mb : r.mb) + (r.pages ? ', ' + r.pages + ' ' + (r.unit || 'pages') : r.len ? ', ' + r.len : '') + ', added ' + r.when;
+    var h = '<div class="d-head' + (link ? ' solo' : '') + '">' + (link ? '' : preview(r)) + '<div><h2 class="d-t">' + r.title + '</h2><p class="meta">' + meta + '</p></div></div>';
+    if (r.fight) h += fightNotice(r);
+    if (un) h += '<section class="notice plain"><h3>' + ic('up') + (D.up === r.id ? 'Sending your edit' : 'Your edit is not sent yet') + '</h3><p>' + (D.up === r.id ? 'It replaces the contents on the server.' : 'The contents from ' + un.at + ' are only on ' + me() + '. They upload when ' + (isPhone() ? 'Chronos is open and online' : 'you are back online') + '.') + '</p></section>';
+    var openW = link ? (r.snap && !D.net ? 'Open snapshot' : 'Open link') : native && !isPhone() ? 'Save and open' : 'Open';
+    h += can ? '<div class="acts"><button class="btn' + (r.fight ? ' quiet' : '') + '" style="min-width:132px" type="button" data-act="open" data-id="' + r.id + '">' + openW + '</button>'
+      + (link ? '' : '<div class="menuwrap"><button class="btn quiet square" type="button" data-act="menu" data-id="file" aria-label="More for this file" aria-expanded="' + (S.menu === 'file') + '">' + ic('dots') + '</button>' + (S.menu === 'file' ? '<div class="menu left"><button type="button" data-act="save" data-id="' + r.id + '">' + (isPhone() ? 'Save to Files' : native ? 'Save to Downloads' : 'Save and open') + '</button></div>' : '') + '</div>') + '</div>'
+      + (!has1 && !link ? '<p class="meta">Downloads ' + fmt(r.mb) + ' first.</p>' : '')
+      : '<p class="big-s" style="margin-top:14px">Can’t open without a connection</p>';
+    if (S.hint) h += '<section class="notice plain"><h3>Saved to Downloads</h3><p>Click it in Brave’s download bubble to open it in ' + app(r) + '. Chronos shows this only once.</p><div class="acts"><button class="btn quiet" type="button" data-act="gotit">Got it</button></div></section>';
+    h += resBlock(r);
+    if (!link && !r.fight) h += '<section class="card off d-card"><h2>Edited it in another app?</h2><p class="why">' + (isPhone() ? 'Save it to Files, edit it there, then choose it here.' : 'Drag the edited file onto this panel, or choose it.') + ' It replaces these contents, and there is no undo.</p><div class="acts"><input class="pick" id="pick" type="file" data-put="' + r.id + '"><label class="btn quiet" for="pick" style="flex:1 1 100%">Choose the edited file</label></div></section>';
+    return h;
+  }
+  function fightNotice(r) {
+    var f = r.fight, del = f.filter(function (c) { return c.gone; })[0], ed = f.filter(function (c) { return !c.gone; })[0];
+    return '<section class="notice n' + Math.min(3, f.length) + '"><h3>' + (del ? 'Conflict: edited and deleted' : 'Conflict: ' + f.length + ' contents') + '</h3><p>' + (del ? 'Edited on ' + at(ed.dev) + ', deleted on ' + at(del.dev) + '. Nothing is lost until you choose.' : 'Changed on ' + f.map(function (c) { return at(c.dev); }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '. Until you choose, the ' + f[0].at + ' contents open.') + '</p><div class="acts"><button class="btn wide" type="button" data-act="compare" data-id="' + r.id + '">' + (del ? 'Restore or delete' : 'Compare ' + (f.length === 2 ? 'both' : 'all ' + f.length)) + '</button></div></section>';
+  }
+  function sheet() {
+    var big = leaves('ag1').filter(function (n) { return n.up === 'ag1'; }).sort(function (a, b) { return b.mb - a.mb; });
+    var vis = S.allTree ? big : big.filter(function (n, i) { return i < 8 || D.pins[n.id]; });
+    var row = function (n, cls) {
+      var x = n.lvl === 'Project' ? sum(n.id) : null, s = x ? null : state(n);
+      return '<li class="' + (cls || '') + '"><div class="rowline"><span><span class="t-title">' + n.title + '</span><span class="t-sub">' + (x ? 'Project, ' + (eff(n.id) ? x.done + '/' + x.n + ' downloaded, ' + fmt(x.mb) : fmt(x.allMb) + ' in ' + x.all + ' files') : fmt(n.mb) + ', ' + (waits(n) ? '<b>waits for your OK</b>' : lower(s[1]))) + '</span></span>' + sw(n.id, eff(n.id)) + '</div></li>';
+    };
+    return '<div class="card">' + block('ag1', { sw: 1 }).replace('class="off"', 'class="off" style="padding-inline:0"') + '</div>'
+      + '<section class="card tree"><h2 class="sub-h" style="padding-top:8px">Projects</h2><ul>' + row(N.p1, 'grp-t') + leaves('p1').map(function (n) { return row(n, 'kid'); }).join('') + '</ul></section>'
+      + '<section class="card tree"><h2 class="sub-h" style="padding-top:8px">Files, largest first</h2><ul>' + vis.map(function (n) { return row(n); }).join('') + '</ul>' + (S.allTree ? '' : '<button class="showall" type="button" data-act="alltree">Show all ' + big.length + ' files</button>') + '</section>' + allPins();
+  }
+  function drawer() {
+    var id = S.open, h;
+    if (id === 'sheet') h = sheet();
+    else if (id === 'p1') h = '<h2 class="d-t">Graph visualiser</h2><p class="meta">Project in BI-AG1, 2 of 6 Tasks done</p><div class="card d-card" style="padding:0">' + block('p1', { sw: S.v !== 'a' }) + '</div><h3 class="sub-h">Resources</h3><ul>' + leaves('p1').map(resRow).join('') + '</ul>';
+    else if (id === 'n1') h = '<h2 class="d-t">Dijkstra by hand</h2><p class="meta">Edited 27 Oct</p><p class="words">Pick the open vertex with the smallest distance, close it, relax its edges. Never reopen a closed vertex.</p>' + (has(N.img) ? '<div style="max-width:260px;margin-top:14px">' + art('hwnotes') + '</div>' : '<div class="noimg"><span><b>Photo, 1.8 MB</b><br>Not downloaded. The text of a Note is always here.</span></div>');
+    else if (id === 'n2') h = '<h2 class="d-t">Hashing, first questions</h2><p class="meta">Edited 3 Nov</p><p class="words">When does chaining beat probing?</p>';
+    else h = resource(N[id]);
+    return '<div id="scrim" data-act="close"></div><div id="drawer" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + (id === 'sheet' ? 'BI-AG1 on ' + me() : 'Item') + '"><button class="backline" type="button" data-act="close">' + ic('left') + 'Back to BI-AG1</button>' + h + '</div>';
+  }
+
+  /* ---------- all Pins on this device ---------- */
+  function pins() {
+    var mine = ORDER.filter(function (k) { return D.pins[k] === 'pin'; }).map(function (k) { return N[k]; }), total = used(), full = isFull() && !D.paused;
+    var li = function (name, sub, st, id, act, b) { return '<div class="pin-row"><span><span class="t-title">' + name + ' <small>' + sub + '</small></span><span class="t-sub">' + st + '</span></span><button class="btn quiet" type="button" data-act="' + act + '" data-id="' + id + '" aria-label="Remove the Pin on ' + name + '">Remove</button>' + (b || '') + '</div>'; };
+    var rows = mine.map(function (n) {
+      var x = sum(n.id), one = n.lvl === 'Resource', kids = ORDER.filter(function (k) { return D.pins[k] === 'skip' && under(k, n.id) && k !== n.id && pinnedAbove(k) === n; }).map(function (k) { return N[k]; });
+      return { mb: x.mb, h: '<li>' + li(n.title, n.up ? n.lvl + ' in ' + N[n.up].title : n.lvl, x.done + '/' + x.n + ' downloaded, ' + fmt(x.mb) + (x.wait.length ? '. <b>' + x.wait.length + ' waits for your OK</b>' : ''), n.id, 'unpin', x.left ? barOf(x, D.paused || !D.net || isFull()) : '')
+        + kids.map(function (k) { return '<div class="pin-row kid"><span><span class="t-title">' + k.title + '</span><span class="t-sub">Left out, saves ' + fmt(k.mb || sum(k.id).allMb) + '</span></span><button class="btn quiet" type="button" data-act="toggle" data-id="' + k.id + '">Bring back</button></div>'; }).join('') + '</li>' };
+    }).concat(D.others.map(function (o) { return { mb: o.mb, h: '<li>' + li(o.name, o.sub, o.n + '/' + o.n + ' downloaded, ' + fmt(o.mb), o.id, 'unpinOther') + '</li>' }; }));
+    rows.sort(function (a, b) { return b.mb - a.mb; });
+    return top('<button class="back always" type="button" data-act="closepins">' + ic('left') + 'BI-AG1</button>')
+      + '<h1 class="pg-h">Pins on ' + me() + '</h1><div class="pg-cols"><div><section class="card" style="padding:14px"><p class="off-n"><b>' + fmt(total) + '</b><span>on ' + me() + '</span>' + (isPhone() ? '<em>' + fmt(D.free) + ' free</em>' : '') + '</p>'
+      + '<div class="stack" aria-hidden="true">' + rows.map(function (r) { return '<i style="flex:' + Math.max(1, r.mb) + '"></i>'; }).join('') + (isPhone() ? '<span style="flex:' + Math.min(D.free, total * .6) + '"></span>' : '') + '</div>'
+      + (full ? '<p class="off-s"><b>' + Me() + ' is full, so downloading stopped.</b> Remove a Pin or leave out a large file. Chronos never removes one by itself.</p>' : '<p class="off-s soft">Largest first. Chronos never removes a file by itself.</p>') + (D.owed ? '<p class="off-s"><b>' + fmt(D.owed) + ' goes</b> when you are back online.</p>' : '') + '</section>'
+      + '<section class="card pins"><ul>' + (rows.length ? rows.map(function (r) { return r.h; }).join('') : '<li style="padding:14px 0">Nothing is pinned to ' + me() + '.</li>') + '</ul></section></div>'
+      + '<div><section class="card pins" style="padding-bottom:14px"><h2>Downloading</h2><div class="line2"><span>Download now' + (D.paused ? '<span class="t-sub">Paused for every Pin here</span>' : '') + '</span><button class="sw" type="button" role="switch" aria-checked="' + !D.paused + '" data-act="pause" aria-label="Download now"><i></i></button></div><p>Ask before a new file larger than</p><div class="segs">' + [50, 100, 250].map(function (m) { return '<button type="button" data-act="askat" data-id="' + m + '" aria-pressed="' + (D.askAt === m) + '">' + m + ' MB</button>'; }).join('') + '</div></section>'
+      + '<section class="card" style="padding:14px"><p>These Pins are for ' + me() + ' only. ' + (isPhone() ? 'Your laptop' : 'Your iPhone') + ' has its own list.</p></section></div></div>';
+  }
+
+  /* ---------- the Conflict screens ---------- */
+  function conflict() {
+    var r = N[S.cmp], f = r.fight, n = f.length, del = f.some(function (c) { return c.gone; });
+    if (S.pick == null && S.layout === 'e') S.pick = 0;
+    var uneq = function (k) { return f.some(function (c) { return !c.gone && c[k] !== f[n - 1][k]; }); };
+    var unit = r.unit || 'pages', c = S.pick == null ? null : f[S.pick];
+    var name = function (c) { return who(c.dev) + ', ' + c.at; };
+    var pic = function (c) { return c.gone ? '<span class="emptydoc">Deleted</span>' : c.art ? art(c.art) : label(r); };
+    var head = '<header class="cmp-h"><h1>' + r.title + '</h1><p>' + (del ? 'You edited this file on one device and deleted it on another. Restore it with the edit, or let it go.' : 'Changed in ' + n + ' places from the same start. Later is not always better, so you choose.') + '</p></header>', body;
+    var go = c ? '<button class="btn" type="button" data-act="keep">' + (c.gone ? 'Delete it everywhere' : del ? 'Restore with this edit' : S.layout === 'e' ? 'Keep this one' : 'Keep the ' + c.at + ' contents') + '</button>' : '<span class="ask">' + (del ? 'Choose restore or delete.' : 'Choose the one to keep.') + '</span>';
+    var foot = go + (del ? '' : '<button class="btn quiet" type="button" data-act="keepall">Keep ' + (n === 2 ? 'both' : 'all ' + n) + ' as separate Resources</button>');
+    if (S.layout === 'd') {
+      body = '<div class="cols" style="--n:' + n + '" role="radiogroup" aria-label="Which contents to keep">' + f.map(function (c, i) {
+        var on = S.pick === i, goes = S.pick != null && !on;
+        var v = c.gone || goes ? 'Delete' : del ? 'Restore' : 'Keep';
+        if (goes && c.gone) goes = false;
+        return '<button class="col' + (goes ? ' goes' : '') + '" style="grid-column:' + (i + 1) + '" type="button" role="radio" aria-checked="' + on + '" data-act="choose" data-id="' + i + '"><span class="verdict">' + v + '</span><span class="shot">' + pic(c) + '</span><span class="who">' + who(c.dev) + '</span><span class="at">' + (f.every(function (x) { return x.day === 'Today'; }) ? '' : '<span class="same">' + c.day + '</span><br>') + c.at + '</span><span class="fact">'
+          + (c.gone ? 'No contents' : '<span class="' + (uneq('mb') || del ? '' : 'same') + '">' + fmt(c.mb) + '</span><br><span class="' + (uneq('pages') || del ? '' : 'same') + '">' + c.pages + ' ' + unit + '</span>') + '</span><span class="cur">' + (c.cur ? 'Current' : '') + '</span></button>'
+          + (c.gone ? '' : '<button class="btn quiet" style="grid-column:' + (i + 1) + ';padding-inline:4px" type="button" data-act="peek" data-id="' + i + '" aria-label="Open the contents from ' + name(c) + '">' + (n === 3 || isPhone() || shown(r) ? 'Open' : 'Save and open') + '</button>');
+      }).join('') + '</div>' + (del ? '' : '<p class="meta" style="margin-top:12px">Until you choose, every device opens the one marked Current.</p>');
+    } else {
+      var rest = f.filter(function (x) { return x !== c && !x.gone; }), more = '';
+      if (rest.length === 1 && !c.gone && c.pages !== rest[0].pages) { var d = c.pages - rest[0].pages; more = ' <span>(' + Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ')</span>'; }
+      body = '<div class="flip"><div class="stagebox' + (r.unit ? ' low' : '') + '" id="flipbox">' + pic(c) + '</div><div style="display:grid;gap:12px;min-width:0"><div class="fsegs" style="--n:' + n + '" role="tablist" aria-label="Competing contents">' + f.map(function (x, i) { return '<button type="button" role="tab" aria-selected="' + (S.pick === i) + '" data-act="choose" data-id="' + i + '">' + who(x.dev) + '<span>' + (x.day === 'Today' ? '' : 'Yest. ') + x.at + '</span></button>'; }).join('') + '</div>'
+        + '<dl class="card fdl">'
+        + (c.gone ? '' : '<div><dt>Size</dt><dd>' + fmt(c.mb) + '</dd></div><div><dt>' + unit.charAt(0).toUpperCase() + unit.slice(1) + '</dt><dd>' + c.pages + more + '</dd></div>') + '<div><dt>Status</dt><dd>' + (c.gone ? 'Deleted on the server' : c.cur ? 'Current, opens everywhere' : 'Kept safe, not in use yet') + '</dd></div></dl>'
+        + (c.gone ? '' : '<button class="btn quiet" type="button" data-act="peek" data-id="' + S.pick + '">' + (isPhone() || shown(r) ? 'Open' : 'Save and open') + '</button>') + '</div></div>';
+    }
+    return shell(top('<button class="back always" type="button" data-act="closecmp">' + ic('left') + 'Resource</button>') + head + body, '<div class="dock act">' + foot + '</div>', 'cmp');
+  }
+
+  /* ---------- actions ---------- */
+  function say(t, undo, label2, fn) { toast = { t: t, l: label2 || (undo ? 'Undo' : ''), fn: fn || undo, id: ++uid }; var id = uid; setTimeout(function () { if (toast && toast.id === id) { toast = null; render(); } }, 7000); }
+  function dropCopies() { if (D.net) leaves('ag1').forEach(function (n) { if (D.got[n.id] && !eff(n.id) && !D.unsent[n.id]) { D.free += D.got[n.id]; delete D.got[n.id]; } }); }
+  function toggle(id) {
+    var n = N[id], on = eff(id), above = n.up ? eff(n.up) : false;
+    if (on && !above && n.lvl !== 'Resource') { unpin(id); return; }
+    var was = Object.assign({}, D.pins), got = Object.assign({}, D.got), free = D.free;
+    if (!on === above) delete D.pins[id]; else D.pins[id] = on ? 'skip' : 'pin';
+    var mb = leaves(id).reduce(function (a, x) { return a + (D.got[x.id] || 0); }, 0);
+    dropCopies();
+    var back = function () { D.pins = was; D.got = got; D.free = free; };
+    if (on) say(n.title + (above ? ' left out.' : ' is not pinned now.') + (mb ? (D.net ? ' ' + fmt(mb) + ' freed.' : ' It goes when you are online.') : ''), back);
+    else if (n.lvl === 'Resource' || n.lvl === 'Project') say(n.title + (above ? ' follows ' + nearest(n.up).title + ' again.' : ' pinned to ' + me() + '.'), back);
+  }
+  function unpin(id) {
+    var n = N[id], own = ORDER.filter(function (k) { return k !== id && D.pins[k] === 'pin' && under(k, id); }), x = sum(id), un = leaves(id).filter(function (l) { return D.unsent[l.id]; });
+    ask = { h: 'Remove the Pin on ' + n.title + '?', p: ['It frees ' + fmt(x.mb) + ' on ' + me() + (D.net ? '.' : ' the next time you are online.') + ' The files stay in Chronos and on your other devices.'].concat(own.length ? [N[own[0]].title + ' has its own Pin and stays.'] : [], un.length ? [plural(un.length, 'edit') + ' not sent yet. ' + (un.length === 1 ? 'That file stays' : 'Those files stay') + ' until sent.'] : []),
+      yes: 'Remove Pin', no: 'Keep it', fn: function () { delete D.pins[id]; dropCopies(); say('Pin on ' + n.title + ' removed.'); } };
+  }
+  function rename(t, s) { return t.replace(/(\.[a-z0-9]+)$/i, ' (' + s + ')$1'); }
+  function keep() {
+    var r = N[S.cmp], f = r.fight, c = f[S.pick], rest = f.filter(function (x) { return x !== c; }), nm = function (x) { return (x.day === 'Today' ? '' : x.day.toLowerCase() + ' ') + x.at + ' from ' + at(x.dev); };
+    var finish = function (msg) { delete r.fight; leaveCmp(); say(msg); };
+    var take = function () { r.mb = c.mb; r.pages = c.pages; if (c.art) r.thumb = c.art; if (has(r) || D.got[r.id]) D.got[r.id] = r.mb; };
+    if (c.gone) ask = { h: 'Delete ' + r.title + '?', p: ['The edit at ' + nm(rest[0]) + ' is deleted permanently, on every device. Chronos keeps no older versions.'], yes: 'Delete permanently', no: 'Go back', fn: function () { delete N[r.id]; ORDER.splice(ORDER.indexOf(r.id), 1); S.open = null; leaveCmp(true); say('Deleted everywhere.'); } };
+    else if (rest[0].gone) { take(); finish('Restored with the edit.'); }
+    else ask = { h: 'Keep only the ' + c.at + ' contents?', p: ['Kept: ' + nm(c) + '.<br>Deleted permanently, on every device: ' + rest.map(nm).join(' and ') + '.', 'Chronos keeps no older versions, so there is no undo.'], yes: 'Keep it, delete ' + (rest.length === 1 ? 'the other' : rest.length + ' others'), no: 'Go back', fn: function () { take(); finish('Kept the ' + c.at + ' contents.'); } };
+  }
+  function keepAll() {
+    var r = N[S.cmp], f = r.fight, t = r.title;
+    f.forEach(function (c, i) {
+      var id = i ? r.id + 'x' + i : r.id, o = i ? Object.assign({}, r, { id: id }) : r;
+      delete o.fight; o.title = rename(t, who(c.dev).replace('This ', '') + ' ' + c.at); o.mb = c.mb; o.pages = c.pages; o.thumb = c.art;
+      if (i) { N[id] = o; ORDER.splice(ORDER.indexOf(r.id) + i, 0, id); }
+      if (eff(id)) { D.got[id] = c.dev === (isPhone() ? 'iPhone' : 'Laptop') || !i ? c.mb : 0; }
+    });
+    S.open = null; leaveCmp(true); say('Kept as ' + f.length + ' Resources. Their names say where each came from.');
+  }
+  function leaveCmp(list) { S.cmp = null; S.pick = null; if (list) { S.open = null; S.tab = 'resources'; } push(); view(); }
+  function putBack(id, file) {
+    var r = N[id], mb = Math.max(.001, file.size / 1e6);
+    if (D.net) { r.mb = mb; if (D.got[id]) D.got[id] = mb; say('Contents of ' + r.title + ' replaced.'); }
+    else { D.unsent[id] = { at: '14:20', mb: mb, pages: r.pages }; say('Taken in. It uploads when you are back online.'); }
+  }
+  function uploaded(id) {
+    var r = N[id], u = D.unsent[id]; delete D.unsent[id]; D.up = null;
+    if (r.moved) { delete r.moved; r.fight = fightH3(); r.fight[1].mb = u.mb; r.fight[1].at = u.at; say('Homework 3 changed somewhere else too.', null, 'Compare', function () { S.open = id; openCmp(id); }); }
+    else { r.mb = u.mb; if (D.got[id]) D.got[id] = u.mb; say('Your edit of ' + r.title + ' is sent.'); }
+  }
+
+  /* the simulated network: uploads first, then downloads, newest first */
+  var upAt = 0;
+  setInterval(function () {
+    if (!D || document.hidden) return;
+    var dirty = false, now = Date.now(), wait = Object.keys(D.unsent).sort(function (a) { return a === 'tut6' ? -1 : 1; });
+    if (!D.net) { D.up = null; upAt = 0; }
+    else if (wait.length) {
+      if (!D.up) { D.up = wait[0]; upAt = now; } else if (now - upAt > 2200) uploaded(D.up);
+      dirty = true;
+    }
+    if (D.net && D.owed) { D.free += D.owed; D.owed = 0; dirty = true; }
+    if (D.net) { var before = D.free; dropCopies(); if (before !== D.free) dirty = true; }
+    if (D.net && !D.paused) {
+      var n, budget = 7;
+      while (budget > 0 && (n = next()) && !isFull()) {
+        var take = Math.min(budget, n.mb - (D.got[n.id] || 0));
+        D.got[n.id] = (D.got[n.id] || 0) + take; if (n.mb - D.got[n.id] < 1e-6) D.got[n.id] = n.mb;
+        D.free -= take; budget -= Math.max(take, .4); dirty = true;
+      }
+    }
+    if (dirty) render();
+  }, 200);
+
+  /* ---------- drawing: change only what differs, so focus, scroll and the switches survive a tick ---------- */
+  function morph(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || (a.id || '') !== (b.id || '')) { a.replaceWith(b); return; }
+    if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+    if (a.nodeType !== 1) return;
+    [].slice.call(a.attributes).forEach(function (t) { if (!b.hasAttribute(t.name)) a.removeAttribute(t.name); });
+    [].slice.call(b.attributes).forEach(function (t) { if (a.getAttribute(t.name) !== t.value) a.setAttribute(t.name, t.value); });
+    if (a.nodeName === 'INPUT' && a.type === 'checkbox') a.checked = b.hasAttribute('checked');
+    kids(a, b);
+  }
+  function kids(a, b) {
+    var x = [].slice.call(a.childNodes), y = [].slice.call(b.childNodes);
+    y.forEach(function (n, i) { if (x[i]) morph(x[i], n); else a.appendChild(n); });
+    x.slice(y.length).forEach(function (n) { n.remove(); });
+  }
+  function paint(el, html) { var t = document.createElement('template'); t.innerHTML = html; kids(el, t.content); }
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function move(el, from, ms) { if (el && !calm) el.animate([from, { transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  function pageHtml() { return S.cmp ? conflict() : shell(S.tab === 'pins' ? pins() : subject()); }
+  function render() {
+    paint($('#stage'), pageHtml());
+    if (!$('#over').dataset.shut) paint($('#over'), S.open && !S.cmp && S.tab !== 'pins' ? drawer() : '');
+    paint($('#says'), toast ? '<div id="toast"><span>' + toast.t + '</span>' + (toast.l ? '<button type="button" data-act="toast">' + toast.l + '</button>' : '') + '</div>' : '');
+    paint($('#asks'), ask ? '<div id="dim" data-act="no"></div><div id="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-h" tabindex="-1"><h2 id="ask-h">' + ask.h + '</h2>' + ask.p.map(function (p) { return '<p>' + p + '</p>'; }).join('') + '<div class="acts"><button class="btn" type="button" data-act="yes">' + ask.yes + '</button><button class="btn quiet" type="button" data-act="no">' + ask.no + '</button></div></div>' : '');
+    $('#stage').inert = !!((S.open && !S.cmp && S.tab !== 'pins') || ask); $('#over').inert = !!ask;
+    bar();
+  }
+  /* a new page rather than a tick: start at the top */
+  function view(keepY) {
+    $('#stage').innerHTML = ''; render();
+    if (!keepY) { scrollTo(0, 0); $('#stage').scrollTop = 0; }
+    var on = $('.strip [aria-selected=true]'); if (on) $('.strip').scrollLeft = on.offsetLeft - 48;
+  }
+  function bar() {
+    var cmp = !!S.cmp, k = cmp ? S.layout : S.v, theme = document.documentElement.dataset.theme || 'system';
+    $('#bar').className = (S.tucked ? 'tucked' : '') + (cmp ? ' high' : '');
+    var list = cmp ? CASES.map(function (c) { return [c[0], c[1], c[2] === S.cmp]; }) : STATES.map(function (s) { return [s[0], s[1], s[0] === S.st]; });
+    var html = '<span class="grp"><button type="button" data-bar="step" data-id="-1" aria-label="Previous variant">‹</button><span class="name">' + k.toUpperCase() + ' ' + PV[k] + '</span><button type="button" data-bar="step" data-id="1" aria-label="Next variant">›</button></span>'
+      + '<span class="grp"><select data-bar="state" aria-label="State">' + list.map(function (s) { return '<option value="' + s[0] + '"' + (s[2] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></span>'
+      + '<span class="grp"><button type="button" data-bar="net" aria-pressed="' + !D.net + '">Offline</button></span>'
+      + '<span class="grp wide-only"><button type="button" data-bar="size" data-id="0" aria-pressed="' + !S.phone + '">Windows</button><button type="button" data-bar="size" data-id="1" aria-pressed="' + S.phone + '">iPhone</button></span>'
+      + '<span class="grp"><button type="button" data-bar="theme">' + { system: 'System', dark: 'Black', light: 'Light' }[theme] + '</button></span>'
+      + '<span class="grp keep"><button type="button" data-bar="tuck" aria-label="' + (S.tucked ? 'Show' : 'Hide') + ' prototype controls">' + (S.tucked ? '+' : '–') + '</button></span>';
+    if (bar.last !== html) { bar.last = html; $('#bar').innerHTML = html; }
+  }
+
+  /* ---------- hash ---------- */
+  function hash() {
+    if (S.cmp) { var c = CASES.filter(function (c) { return c[2] === S.cmp; })[0]; return '#' + S.layout + '-' + (c ? c[0] : '2'); }
+    return '#' + S.v + '-' + S.st + '-' + S.tab + (S.open && S.tab !== 'pins' ? '-' + S.open : '');
+  }
+  function push() { if (location.hash !== hash()) history.pushState(null, '', hash()); }
+  function route() {
+    var h = location.hash.slice(1), m = /^([de])(?:-(2|3|del))?$/.exec(h), p = /^([abc])(?:-([a-z]+))?(?:-([a-z]+))?(?:-(.+))?$/.exec(h);
+    $('#over').removeAttribute('data-shut'); S.menu = null; S.hint = false; ask = null;
+    if (m) {
+      var id = CASES.filter(function (c) { return c[0] === (m[2] || '2'); })[0][2];
+      if (!D || !N[id] || !N[id].fight) seed('conflict');
+      S.layout = m[1]; S.cmp = id; S.pick = null;
+    } else {
+      var st = p && STATES.some(function (s) { return s[0] === p[2]; }) ? p[2] : S.st;
+      S.cmp = null; if (p) S.v = p[1];
+      if (!D || st !== S.st) seed(st);
+      var t = p && p[3]; S.tab = t === 'pins' || TABS.some(function (x) { return x[0] === t; }) ? t : 'overview';
+      var o = p && p[4]; S.open = o && (o === 'sheet' || o === 'p1' || o === 'n1' || o === 'n2' || (N[o] && N[o].lvl === 'Resource')) ? o : null;
+    }
+    view();
+  }
+  function openCmp(id) { S.cmp = id; S.pick = null; S.menu = null; push(); view(); }
+  function shut() {
+    var o = $('#over'), d = $('#drawer'); S.open = null; S.menu = null; S.hint = false; push();
+    var end = function () { o.removeAttribute('data-shut'); render(); if (opener) { var b = $('#stage ' + opener); if (b) b.focus({ preventScroll: true }); opener = null; } };
+    if (calm || !d) { end(); return; }
+    o.dataset.shut = 1; o.inert = true; render();
+    d.animate([{ transform: 'none' }, { transform: d.offsetWidth < 521 && isPhone() ? 'translateY(100%)' : 'translateX(100%)' }], { duration: 222, easing: 'ease-in', fill: 'forwards' }).onfinish = end;
+    $('#scrim').animate([{}, { opacity: 0 }], { duration: 222, fill: 'forwards' });
+  }
+  function show(id) {
+    var was = S.open; S.open = id; S.menu = null; S.hint = false; $('#over').removeAttribute('data-shut'); push();
+    if (was) $('#over').innerHTML = '';
+    render(); var d = $('#drawer'); if (!d) return;
+    d.scrollTop = 0; if (!was) move(d, { transform: isPhone() ? 'translateY(100%)' : 'translateX(100%)' }, 311);
+    d.focus({ preventScroll: true });
+  }
+
+  var ACT = {
+    toggle: function (id) { toggle(id); }, unpin: function (id) { unpin(id); },
+    pin: function (id) { var a = N[id].up && eff(N[id].up); if (a) delete D.pins[id]; else D.pins[id] = 'pin'; say(N[id].title + (a ? ' follows ' + N[N[id].up].title + ' again.' : ' pinned to ' + me() + '. Other devices are unchanged.')); },
+    unpinOther: function (id) { var o = D.others.filter(function (x) { return x.id === id; })[0]; ask = { h: 'Remove the Pin on ' + o.name + '?', p: ['It frees ' + fmt(o.mb) + ' on ' + me() + (D.net ? '.' : ' the next time you are online.') + ' The files stay in Chronos and on your other devices.'], yes: 'Remove Pin', no: 'Keep it', fn: function () { D.others = D.others.filter(function (x) { return x !== o; }); if (D.net) D.free += o.mb; else D.owed += o.mb; say('Pin on ' + o.name + ' removed.'); } }; },
+    ok: function (id) { D.okd[id] = 1; D.paused = false; }, pause: function () { D.paused = !D.paused; }, askat: function (id) { D.askAt = +id; },
+    all: function () { S.all = true; }, alltree: function () { S.allTree = true; },
+    menu: function (id) { S.menu = S.menu === id ? null : id; },
+    pins: function () { S.open = null; S.menu = null; S.tab = 'pins'; push(); view(); }, closepins: function () { S.tab = 'overview'; push(); view(); },
+    open: function (id) {
+      var r = N[id]; S.menu = null;
+      if (r.k === 'link') say('Prototype: the ' + (r.snap && !D.net ? 'snapshot' : 'page') + ' opens here.');
+      else if (shown(r)) say('Prototype: the file opens inside Chronos.');
+      else if (isPhone()) say('Prototype: Quick Look opens over Chronos.');
+      else saveOpen(r);
+    },
+    save: function (id) { S.menu = null; if (isPhone()) say('Prototype: the iPhone asks where in Files to save.'); else saveOpen(N[id]); },
+    gotit: function () { S.hint = false; },
+    compare: function (id) { openCmp(id); }, closecmp: function () { var id = S.cmp; S.cmp = null; S.pick = null; if (S.tab === 'pins') S.tab = 'resources'; S.open = id; push(); view(); },
+    choose: function (i) { S.pick = +i; }, keep: function () { keep(); }, keepall: function () { keepAll(); },
+    peek: function () { say(isPhone() || shown(N[S.cmp]) ? 'Prototype: this content opens over the page.' : 'Prototype: saved to Downloads to open.'); },
+    toast: function () { var f = toast && toast.fn; toast = null; if (f) f(); }
+  };
+  function saveOpen(r) { if (S.hinted) say(r.title + ' saved to Downloads.'); else { S.hinted = true; S.hint = true; } }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button, a, #scrim, #dim');
+    if (!t) { if (S.menu && !e.target.closest('.menu')) { S.menu = null; render(); } return; }
+    if (t.getAttribute('href') === '#') e.preventDefault();
+    var d = t.dataset;
+    if (d.bar) { barAct(d.bar, d.id); return; }
+    if (d.act === 'close') { shut(); return; }
+    if (d.act === 'yes' || d.act === 'no') { var f = ask && ask.fn; ask = null; if (d.act === 'yes' && f) f(); render(); var back = $('#drawer') || $('.cmp .btn'); if (back) back.focus({ preventScroll: true }); return; }
+    if (d.act) { ACT[d.act](d.id); render(); if (ask) { $('#ask').focus(); if (isPhone()) move($('#ask'), { transform: 'translateY(100%)' }, 311); } return; }
+    if (d.open) { if (!S.open) opener = '[data-open="' + d.open + '"]'; show(d.open); return; }
+    if (d.tabto) {
+      var ix = function (k) { return TABS.findIndex(function (x) { return x[0] === k; }); }, dir = ix(d.tabto) - ix(S.tab);
+      if (!dir) return; S.tab = d.tabto; S.menu = null; push();
+      var y = scrollY, st = $('.strip'), stick = st && st.getBoundingClientRect().top <= 1; view(true); if (stick) { scrollTo(0, Math.min(y, 146)); }
+      move($('.body'), { transform: 'translateX(' + (dir > 0 ? 30 : -30) + 'px)', opacity: 0 }, 333);
+      var b = $('.strip [aria-selected=true]'); if (b) b.focus({ preventScroll: true });
+    }
+  });
+  function barAct(a, id) {
+    var r = document.documentElement;
+    if (a === 'step') {
+      var ks = Object.keys(PV), k = ks[(ks.indexOf(S.cmp ? S.layout : S.v) + +id + ks.length) % ks.length];
+      if (k === 'd' || k === 'e') location.hash = '#' + k + '-' + (S.cmp ? hash().slice(3) : '2'); else location.hash = '#' + k + '-' + S.st + '-' + (S.cmp ? 'overview' : S.tab);
+      return;
+    }
+    if (a === 'net') { D.net = !D.net; toast = null; }
+    if (a === 'size') { S.phone = id === '1'; document.body.classList.toggle('phone', S.phone); var c = S.cmp, st = S.st; seed(st); if (c && !N[c].fight) seed('conflict'); view(); return; }
+    if (a === 'theme') { var n = { system: 'dark', dark: 'light', light: 'system' }[r.dataset.theme || 'system']; if (n === 'system') delete r.dataset.theme; else r.dataset.theme = n; }
+    if (a === 'tuck') S.tucked = !S.tucked;
+    render();
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.tick) { S.ticked[t.dataset.tick] = t.checked; render(); }
+    if (t.dataset.put && t.files[0]) { putBack(t.dataset.put, t.files[0]); t.value = ''; render(); }
+    if (t.dataset.bar === 'state') {
+      if (S.cmp) { seed('conflict'); location.hash = '#' + S.layout + '-' + t.value; }
+      else { seed(t.value); push(); view(); }
+    }
+  });
+  /* Windows: drop the edited file on the open Resource */
+  var canDrop = function () { return S.open && N[S.open] && N[S.open].k === 'file' && !N[S.open].fight; };
+  addEventListener('dragover', function (e) { e.preventDefault(); document.body.classList.toggle('drop', !!canDrop()); });
+  addEventListener('dragleave', function (e) { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+  addEventListener('drop', function (e) { e.preventDefault(); document.body.classList.remove('drop'); if (canDrop() && e.dataTransfer.files[0]) { putBack(S.open, e.dataTransfer.files[0]); render(); } });
+  /* Flip: swipe across the preview */
+  var x0 = null;
+  document.addEventListener('pointerdown', function (e) { x0 = e.target.closest('#flipbox') ? e.clientX : null; });
+  document.addEventListener('pointerup', function (e) { if (x0 == null || !S.cmp) return; var d = e.clientX - x0, n = N[S.cmp].fight.length; x0 = null; if (Math.abs(d) > 40) { S.pick = (S.pick + (d < 0 ? 1 : n - 1)) % n; render(); } });
+  addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { if (ask) { ask = null; render(); } else if (S.menu) { S.menu = null; render(); } else if (S.open && !S.cmp) shut(); }
+    if (e.key === 'Tab') { var box = ask ? $('#ask') : S.open && !S.cmp ? $('#drawer') : null; if (!box) return; var f = [].slice.call(box.querySelectorAll('button, input')), a = document.activeElement; if (!f.length) return; if (e.shiftKey && (a === f[0] || a === box)) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.cmp && S.pick != null && !ask) { var n = N[S.cmp].fight.length; S.pick = (S.pick + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; render(); var b = $('[data-act=choose][data-id="' + S.pick + '"]'); if (b) b.focus({ preventScroll: true }); }
+  });
+  addEventListener('resize', function () { render(); });
+  addEventListener('popstate', route);
+  route();
+})();
+</script>
