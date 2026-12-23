@@ -9,7 +9,7 @@ The owner chose this by eye and confirmed it on an iPhone 14. A colour study rec
 - Colour carries meaning and nothing else does the same job: yellow means live now, and brick (`#B8432A` on black, `#A5371F` on paper) means overdue.
 - Subjects and Event kinds get no colour or icon of their own. An Event's kind is a word beside its room. An exam is the one exception and stands out as a heavy block.
 - Yellow nearly vanishes on paper (1.16:1), so outside the plate it keeps a thin green outline in Light mode.
-- The calendar must tell Event kinds apart without colour, if it needs to at all, by shape or a short label.
+- The calendar tells Event kinds apart by the word alone, with no shape or colour beyond the exam block, as the calendar prototype settled.
 - A theme setting exists, so Settings needs a System, Black and Light choice.
 
-The prototype is `prototypes/visual-identity/today.html` on the `prototype/visual-identity` branch, and the colour study is `research/plate-colour.md` on the `research/plate-colour` branch.
+The prototype is `prototypes/visual-identity/today.html`. Its timeline was later removed, so `prototypes/calendar-dashboard/` shows the final Today. The colour study is `research/plate-colour.md` on the `research/plate-colour` branch.
